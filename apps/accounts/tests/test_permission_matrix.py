@@ -310,6 +310,8 @@ ROWS: list[Row] = [
     *offering_rows("ingestion:start", "GET", offering_kwargs),
     *offering_rows("ingestion:job", "GET", _syllabus_job),
     *offering_rows("ingestion:status", "GET", _syllabus_job),
+    # Discard redirects back to the offering page.
+    *offering_rows("ingestion:discard", "POST", _syllabus_job, _status(WRITE_OPEN, 302)),
     *offering_rows("grading:upload_map", "GET", _grade_upload_job),
     *offering_rows("grading:upload_preview", "GET", _grade_upload_job),
     # Confirm redirects: to the sheet when it saved, back to the preview when the file has errors.
