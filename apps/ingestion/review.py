@@ -54,17 +54,24 @@ def _fmt(value: Decimal | int | None) -> str:
     return text
 
 
+def decimal_input(attrs=None):
+    """A text box for decimals. Not type=number: browsers show "25,00" in a Turkish locale."""
+    return forms.TextInput(attrs={"class": "form-control form-control-sm pl-num", "inputmode": "decimal", **(attrs or {})})
+
+
 class LOForm(forms.Form):
     key = forms.CharField(widget=forms.HiddenInput, required=False)
     source_quote = forms.CharField(widget=forms.HiddenInput, required=False)
-    description = forms.CharField(label="Learning outcome", max_length=2000, widget=forms.Textarea(attrs={"rows": 2}))
+    description = forms.CharField(
+        label="Learning outcome", max_length=2000, widget=forms.Textarea(attrs={"rows": 2, "class": "form-control"})
+    )
 
 
 class AssessmentForm(forms.Form):
     key = forms.CharField(widget=forms.HiddenInput, required=False)
     source_quote = forms.CharField(widget=forms.HiddenInput, required=False)
-    name = forms.CharField(max_length=100)
-    kind = forms.ChoiceField(choices=Assessment.Kind.choices)
+    name = forms.CharField(max_length=100, widget=forms.TextInput(attrs={"class": "form-control form-control-sm"}))
+    kind = forms.ChoiceField(choices=Assessment.Kind.choices, widget=forms.Select(attrs={"class": "form-select form-select-sm"}))
     # Optional with no initial value: a blank "add a row" line must stay untouched to be ignored.
     # An empty max score means 100.
     max_score = forms.DecimalField(
@@ -72,10 +79,16 @@ class AssessmentForm(forms.Form):
         decimal_places=2,
         min_value=Decimal("0.01"),
         required=False,
-        widget=forms.NumberInput(attrs={"placeholder": "100"}),
+        widget=decimal_input({"placeholder": "100"}),
     )
     course_weight = forms.DecimalField(
-        label="Course %", max_digits=5, decimal_places=2, required=False, min_value=Decimal("0.01"), max_value=Decimal("100")
+        label="Course %",
+        max_digits=5,
+        decimal_places=2,
+        required=False,
+        min_value=Decimal("0.01"),
+        max_value=Decimal("100"),
+        widget=decimal_input(),
     )
 
 
@@ -104,8 +117,8 @@ class ReviewForm:
                     "key": a.key,
                     "name": a.name,
                     "kind": a.kind,
-                    "max_score": a.max_score,
-                    "course_weight": a.course_weight,
+                    "max_score": _fmt(a.max_score),
+                    "course_weight": _fmt(a.course_weight),
                     "source_quote": a.source_quote,
                 }
                 for a in draft.assessments
