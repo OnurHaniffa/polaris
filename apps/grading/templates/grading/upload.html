@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}Upload grades · {{ offering.course.code }}{% endblock %}
+{% block content %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+
+<h2 class="h4">Upload a gradebook</h2>
+<ol class="list-inline text-body-secondary small mb-4" aria-label="Steps">
+  <li class="list-inline-item fw-semibold text-body">1. Upload</li>
+  <li class="list-inline-item">→ 2. Match columns</li>
+  <li class="list-inline-item">→ 3. Check</li>
+  <li class="list-inline-item">→ 4. Confirm</li>
+</ol>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <form method="post" enctype="multipart/form-data" class="card card-body">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label for="{{ form.file.id_for_label }}" class="form-label">{{ form.file.label }}</label>
+        <input type="file" name="{{ form.file.html_name }}" id="{{ form.file.id_for_label }}"
+               class="form-control{% if form.file.errors %} is-invalid{% endif %}" accept=".csv,.xlsx" required>
+        <div class="form-text">{{ form.file.help_text }}</div>
+        {% for error in form.file.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+      </div>
+      <div><button class="btn btn-primary">Upload and continue</button></div>
+      <p class="small text-body-secondary mt-3 mb-0">
+        Nothing is saved until you confirm on step 4, and nothing is ever published by an upload.
+      </p>
+    </form>
+  </div>
+  <div class="col-lg-6">
+    <div class="card card-body">
+      <h3 class="h6">What the file should look like</h3>
+      <table class="table table-sm small mb-2">
+        <thead><tr><th>Student No</th><th>Name</th><th>Midterm I</th><th>Project</th></tr></thead>
+        <tbody>
+          <tr><td>2026-0001</td><td>Elif Yıldız</td><td>90</td><td>80</td></tr>
+          <tr><td>2026-0002</td><td>Ahmet Kaya</td><td>85,5</td><td>EX</td></tr>
+        </tbody>
+      </table>
+      <ul class="small mb-0">
+        <li>Column names don't have to match exactly. You'll confirm the matches next.</li>
+        <li>Decimal commas (<code>85,5</code>) are fine. <code>EX</code>, <code>M</code> or <code>muaf</code> = excused.</li>
+        <li>An empty cell leaves that grade as it is.</li>
+      </ul>
+    </div>
+    {% if recent %}
+    <h3 class="h6 mt-4">Recent uploads</h3>
+    <ul class="list-group list-group-flush small">
+      {% for job in recent %}
+      <li class="list-group-item d-flex justify-content-between gap-2">
+        <a href="{% url 'grading:upload_preview' offering_id=offering.pk job_id=job.pk %}">{{ job.original_filename }}</a>
+        <span class="text-body-secondary">{{ job.get_status_display }} · {{ job.created_at|date:"j M H:i" }} · {{ job.created_by.get_full_name }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

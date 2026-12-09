@@ -175,6 +175,32 @@ def _grade_cell(attr: str) -> Callable[[World], dict]:
     return kwargs
 
 
+def _grade_upload_job(attr: str) -> Callable[[World], dict]:
+    """A READY grade-upload job on that offering, with a stored dry-run report (S4-03).
+    Built directly, not through the service, because the service refuses a closed term."""
+
+    def kwargs(world):
+        from apps.grading import upload
+        from apps.ingestion.models import IngestionJob
+
+        offering = getattr(world, attr)
+        base = _with_assessment(attr)(world)
+        rows = [["Student No", "Midterm I"], ["2026-0001", "90"]]
+        mapping = upload.guess_mapping(rows[0], list(offering.assessments.all()), rows[1:])
+        job = IngestionJob.objects.create(
+            offering=offering,
+            kind=IngestionJob.Kind.GRADES,
+            file="uploads/matrix.csv",
+            original_filename="matrix.csv",
+            status=IngestionJob.Status.READY,
+            created_by=world.users["head"],
+            result={"rows": rows, "mapping": mapping.to_dict(), "report": upload.dry_run(rows, mapping, offering).to_dict()},
+        )
+        return {"offering_id": base["offering_id"], "job_id": job.pk}
+
+    return kwargs
+
+
 def offering_rows(name, method, kwargs_for, open_expect=WRITE_OPEN, closed_expect=WRITE_CLOSED):
     """The same URL on the open and on the closed offering."""
     return [
@@ -262,6 +288,11 @@ ROWS: list[Row] = [
     *offering_rows("grading:cell", "POST", _grade_cell),
     *offering_rows("grading:publish", "GET", _with_assessment),
     *offering_rows("grading:unpublish", "GET", _with_assessment),
+    *offering_rows("grading:upload", "GET", offering_kwargs),
+    *offering_rows("grading:upload_map", "GET", _grade_upload_job),
+    *offering_rows("grading:upload_preview", "GET", _grade_upload_job),
+    # Confirm redirects: to the sheet when it saved, back to the preview when the file has errors.
+    *offering_rows("grading:upload_confirm", "POST", _grade_upload_job, _status(WRITE_OPEN, 302)),
     # S3-02: student pages
     Row("student:profile", "GET", STUDENT_PROFILE),
     Row("student:po_detail", "GET", STUDENT_PAGE, _cse_po),

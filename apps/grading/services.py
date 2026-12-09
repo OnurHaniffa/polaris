@@ -1,10 +1,12 @@
-"""Writes for the grading app: draft grades (S2-06), publish and unpublish (S3-01)."""
+"""Writes for the grading app: draft grades (S2-06), publish and unpublish (S3-01), bulk upload (S4-03)."""
 
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 from decimal import Decimal
+from pathlib import Path
+from uuid import uuid4
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -14,8 +16,10 @@ from django.utils import timezone
 from apps.catalog.models import Enrollment, Term
 from apps.catalog.services import ensure_term_open
 from apps.core import audit
+from apps.ingestion.models import IngestionJob
 from apps.outcomes.models import Assessment
 
+from . import upload
 from .models import Grade
 from .selectors import publish_preview
 
@@ -208,3 +212,132 @@ def unpublish_assessment(user, assessment, *, reason: str) -> int:
     assessment.published_at = None
     assessment.published_by = None
     return hidden
+
+
+# ---------- bulk upload (S4-03) ----------
+
+
+@dataclass(frozen=True)
+class UploadResult:
+    created: int
+    updated: int
+    unchanged: int
+    skipped_cells: int
+    skipped_rows: int
+
+
+def start_grade_upload(user, offering, uploaded_file) -> IngestionJob:
+    """Read the file, guess the column mapping, and store both on a new job. No grades touched."""
+    ensure_term_open(offering)
+    rows = upload.read_table(uploaded_file)  # raises ValidationError on bad files
+    mapping = upload.guess_mapping(rows[0], list(offering.assessments.all()), sample_rows=rows[1:51])
+
+    original_name = Path(uploaded_file.name).name[:255]
+    uploaded_file.seek(0)
+    uploaded_file.name = f"{uuid4().hex}{Path(original_name).suffix.lower()}"  # random name on disk (spec 7.8)
+    job = IngestionJob.objects.create(
+        offering=offering,
+        kind=IngestionJob.Kind.GRADES,
+        file=uploaded_file,
+        original_filename=original_name,
+        status=IngestionJob.Status.PENDING,
+        created_by=user,
+        result={"rows": rows, "mapping": mapping.to_dict()},
+    )
+    audit.record(user, "grade_upload.start", job, after={"file": original_name, "rows": len(rows) - 1}, offering=offering)
+    return job
+
+
+def set_upload_mapping(user, job, mapping: upload.ColumnMapping) -> upload.DryRunReport:
+    """Store the instructor's confirmed mapping and the dry-run report it produces."""
+    if job.status == IngestionJob.Status.APPLIED:
+        raise ValidationError("This upload was already applied.")
+    ensure_term_open(job.offering)
+    report = upload.dry_run(job.result["rows"], mapping, job.offering)
+    job.result = {**job.result, "mapping": mapping.to_dict(), "report": report.to_dict()}
+    job.status = IngestionJob.Status.READY
+    job.save(update_fields=["result", "status", "updated_at"])
+    return report
+
+
+@transaction.atomic
+def apply_grade_upload(user, job, *, skip_invalid: bool = False) -> UploadResult:
+    """Write every valid cell as a DRAFT grade, in one transaction. Never publishes (T1.1 AC 2).
+
+    The job row is locked first, so two clicks on Confirm can't apply the same file twice:
+    the second waits, then sees APPLIED and stops."""
+    job = IngestionJob.objects.select_for_update().select_related("offering__course").get(pk=job.pk)
+    if job.kind != IngestionJob.Kind.GRADES:
+        raise ValueError(f"Job {job.pk} is not a grade upload")
+    if job.status == IngestionJob.Status.APPLIED:
+        raise ValidationError("This upload was already applied.")
+    if job.status != IngestionJob.Status.READY:
+        raise ValidationError("Check the column mapping before confirming.")
+    offering = job.offering
+    _lock_open_term(offering)
+
+    # Re-plan against the database as it is *now*. Someone may have typed grades in the sheet
+    # between the preview and this click; the fresh plan never overwrites their change blindly.
+    mapping = upload.ColumnMapping.from_dict(job.result["mapping"])
+    report = upload.dry_run(job.result["rows"], mapping, offering)
+    if report.has_blocking_errors and not skip_invalid:
+        raise ValidationError("The file still has errors. Fix them, or tick “Skip the problem cells and rows”.")
+
+    to_write = [change for change in report.changes if change.kind != "unchanged"]
+    existing = {
+        (g.assessment_id, g.enrollment_id): g
+        for g in Grade.objects.select_for_update(of=("self",)).filter(
+            assessment__offering=offering,
+            enrollment_id__in={c.enrollment_id for c in to_write},
+        )
+    }
+    now = timezone.now()
+    new_grades: list[Grade] = []
+    changed: list[tuple[Grade, dict | None]] = []
+    for change in to_write:
+        score = None if change.new_score is None else change.new_score.quantize(CENT)  # same form as the sheet
+        grade = existing.get((change.assessment_id, change.enrollment_id))
+        if grade is None:
+            grade = Grade(
+                assessment_id=change.assessment_id,
+                enrollment_id=change.enrollment_id,
+                score=score,
+                is_excused=change.new_excused,
+                updated_by=user,
+            )
+            new_grades.append(grade)
+            changed.append((grade, None))
+        else:
+            before = audit.snapshot(grade, GRADE_AUDIT_FIELDS)
+            grade.score, grade.is_excused = score, change.new_excused
+            grade.updated_by, grade.updated_at = user, now  # bulk_update skips auto_now: set it by hand
+            changed.append((grade, before))
+
+    Grade.objects.bulk_create(new_grades)  # PostgreSQL returns the new primary keys
+    Grade.objects.bulk_update(
+        [g for g, before in changed if before is not None], ["score", "is_excused", "updated_by", "updated_at"]
+    )
+    for grade, before in changed:
+        # Same action as a change typed in the sheet; `via` tells the two apart in the history.
+        audit.record(
+            user,
+            "grade.update",
+            grade,
+            before=before,
+            after=audit.snapshot(grade, GRADE_AUDIT_FIELDS) | {"via": "upload", "job": job.pk},
+            offering=offering,
+        )
+
+    result = UploadResult(
+        created=sum(1 for _, before in changed if before is None),
+        updated=sum(1 for _, before in changed if before is not None),
+        unchanged=len(report.unchanged),
+        skipped_cells=len(report.cell_errors),
+        skipped_rows=sum(len(issue.rows) for issue in report.row_issues),
+    )
+    job.status = IngestionJob.Status.APPLIED
+    job.applied_at = now
+    job.result = {**job.result, "report": report.to_dict(), "applied": vars(result)}
+    job.save(update_fields=["status", "applied_at", "result", "updated_at"])
+    audit.record(user, "grade_upload.apply", job, after=vars(result), offering=offering)
+    return result
