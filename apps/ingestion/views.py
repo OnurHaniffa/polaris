@@ -6,11 +6,14 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 from django_htmx.http import HttpResponseClientRedirect
 
 from apps.accounts.decorators import require_job_access, require_offering_access
+from apps.catalog.selectors import active_po_set
 from apps.core.navigation import offering_tabs, safe_reverse
 
 from .forms import SyllabusUploadForm
 from .models import IngestionJob
-from .services import create_syllabus_job, discard_job
+from .review import ReviewForm, course_mismatches
+from .services import apply_syllabus_job, create_syllabus_job, discard_job, offering_has_grades, save_review
+from .validation import ReviewDraft
 
 
 def _review_url(job):
@@ -77,3 +80,68 @@ def discard(request, *, job, offering, perms_for, **_):
         return redirect("ingestion:job", job_id=job.pk)
     messages.info(request, "Upload discarded. Nothing was changed.")
     return redirect("catalog:offering", offering_id=offering.pk)
+
+
+def _review_context(job, offering, perms_for, form):
+    a_lo_grid, lo_po_grid = form.grids()
+    return _ctx(
+        offering,
+        perms_for,
+        job=job,
+        form=form,
+        a_lo_grid=a_lo_grid,
+        lo_po_grid=lo_po_grid,
+        warnings=form.draft.warnings,
+        mismatches=course_mismatches(form.draft, offering),
+        has_setup=offering.learning_outcomes.exists() or offering.assessments.exists(),
+        has_grades=offering_has_grades(offering),  # the same rule Apply uses, so the page never disagrees
+    )
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@require_job_access
+def review(request, *, job, offering, perms_for, **_):
+    """Everything Claude found, editable. Save draft stores the edits on the job; nothing touches
+    the course until Apply."""
+    if job.status != IngestionJob.Status.READY:
+        return redirect("ingestion:job", job_id=job.pk)
+    draft = ReviewDraft.from_json(job.result["draft"])
+    form = ReviewForm(draft, active_po_set(offering.course.program), data=request.POST if request.method == "POST" else None)
+    if request.method == "POST":
+        if form.is_valid():
+            try:
+                save_review(request.user, job, form.to_draft())
+            except ValidationError as e:
+                messages.error(request, " ".join(e.messages))
+                return redirect("ingestion:job", job_id=job.pk)
+            messages.success(request, "Draft saved. Nothing has been written to the course yet.")
+            return redirect("ingestion:review", job_id=job.pk)
+        messages.error(request, "Some values need fixing. They are marked in red.")
+    return render(request, "ingestion/review.html", _review_context(job, offering, perms_for, form))
+
+
+@login_required
+@require_POST
+@require_job_access
+def apply(request, *, job, offering, perms_for, **_):
+    """The review form posts here via formaction: save the edits first, then apply, so a change
+    typed just before clicking Apply is never lost."""
+    if job.status != IngestionJob.Status.READY:
+        return redirect("ingestion:job", job_id=job.pk)
+    form = ReviewForm(ReviewDraft.from_json(job.result["draft"]), active_po_set(offering.course.program), data=request.POST)
+    if not form.is_valid():
+        messages.error(request, "Some values need fixing before applying. They are marked in red.")
+        return render(request, "ingestion/review.html", _review_context(job, offering, perms_for, form), status=422)
+    try:
+        save_review(request.user, job, form.to_draft())
+        apply_syllabus_job(request.user, job, replace=request.POST.get("replace") == "1")
+    except ValidationError as e:
+        messages.error(request, " ".join(e.messages))
+        return redirect("ingestion:review", job_id=job.pk)
+    messages.success(
+        request,
+        f"{offering.course.code} is set up from {job.original_filename}. "
+        "AI-suggested PO weights are marked until you confirm them.",
+    )
+    return redirect("outcomes:mapping", offering_id=offering.pk)
