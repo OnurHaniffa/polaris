@@ -21,3 +21,17 @@ uv run pre-commit install                 # ruff runs on every commit
 uv run python manage.py runserver         # http://localhost:8000
 uv run pytest                             # everything green?
 ```
+
+### Background tasks
+
+Locally, tasks run inside the web request (`CELERY_EAGER=True`), so you don't need a worker. To try the
+real worker, set `CELERY_EAGER=False` in `.env` and run it in a second terminal:
+
+```bash
+uv run celery -A config worker -l info --pool solo      # --pool solo avoids a macOS fork() crash
+uv run celery -A config call apps.core.tasks.ping --args='["from my laptop"]'   # the worker logs "pong from my laptop"
+```
+
+In production the container runs the website and the worker side by side (`scripts/start.sh`), so the
+worker can read files the website just saved. Services queue work with `apps.core.jobs.enqueue_on_commit`,
+never `task.delay()`, so a task is only sent once the database change it needs is committed.
