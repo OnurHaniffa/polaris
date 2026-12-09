@@ -8,4 +8,5 @@ urlpatterns = [
     path("offerings/<int:offering_id>/syllabus/", views.start, name="start"),
     path("ingestion/<int:job_id>/", views.job, name="job"),
     path("ingestion/<int:job_id>/status/", views.status, name="status"),
+    path("ingestion/<int:job_id>/discard/", views.discard, name="discard"),
 ]

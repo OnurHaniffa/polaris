@@ -1,7 +1,8 @@
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
-from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 from django_htmx.http import HttpResponseClientRedirect
 
 from apps.accounts.decorators import require_job_access, require_offering_access
@@ -9,7 +10,7 @@ from apps.core.navigation import offering_tabs, safe_reverse
 
 from .forms import SyllabusUploadForm
 from .models import IngestionJob
-from .services import create_syllabus_job
+from .services import create_syllabus_job, discard_job
 
 
 def _review_url(job):
@@ -62,3 +63,17 @@ def status(request, *, job, offering, perms_for, **_):
             return HttpResponseClientRedirect(review_url)
         return redirect(review_url)
     return render(request, "ingestion/job.html#status", {"job": job, "offering": offering})
+
+
+@login_required
+@require_POST
+@require_job_access
+def discard(request, *, job, offering, perms_for, **_):
+    """End an upload at any point before Apply. Nothing in the course changes."""
+    try:
+        discard_job(request.user, job)
+    except ValidationError as e:
+        messages.error(request, " ".join(e.messages))
+        return redirect("ingestion:job", job_id=job.pk)
+    messages.info(request, "Upload discarded. Nothing was changed.")
+    return redirect("catalog:offering", offering_id=offering.pk)
