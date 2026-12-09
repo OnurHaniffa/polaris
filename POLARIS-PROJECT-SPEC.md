@@ -48,23 +48,66 @@ Read Part 0 every time you sit down to work. Read Parts 1–3 once, carefully, b
 
 > Update this block at the end of every sprint review. It is the first thing a teammate reads.
 
-**Current sprint:** Sprint 2 (26 Oct – 1 Nov): instructor flows
-**Last updated:** 30 Oct 2026
+**Current sprint:** Sprint 8 (7 – 13 Dec): restart after the midterm pause
+**Last updated:** 9 Dec 2026
+
+> **Picking this up? Read [§0.1a Where to pick up](#01a-where-to-pick-up) first.** The plan was cut on 9 Dec
+> to fit the time left (details in [`docs/process/velocity.md`](docs/process/velocity.md), "Re-plan, 9 Dec").
 
 | Area | Status |
 |---|---|
-| Spec | ✅ v1.1 written (code map + build guide). Decisions D1–D15 still need team sign-off (S0-06) |
+| Spec | ✅ v1.1. The Sprint 8–9 tables below were re-planned on 9 Dec. Decisions D1–D15 were never formally signed off (S0-06, dropped) |
 | Team size | ✅ 3 people is fine (confirmed by Onur 19 Oct); Onur takes the project in one of the two courses only. No TA email needed |
-| GitHub repo | ✅ created 16 Oct, public, `develop` default; Fatmaaa-Demir and ZeynepUygun05 accepted their invites |
-| Branch protection | ✅ `main` and `develop` need a PR (no approval required, team decision 20 Oct) and green `lint`, `test`, `deploy-check` (from 29 Oct); squash and merge-commit only |
-| Backlog in GitHub Projects | ⏳ S0-02 (needs the `project` scope on Onur's `gh` login) |
-| Django skeleton + Docker + CI | ✅ S0-03 skeleton 20 Oct, `compose.yml`; ✅ S0-05 CI 29 Oct (#11) |
-| Sprint 1 | ✅ models, PO migration, engine, loaders, `seed_demo` (#4, Zeynep, 23 Oct); admin, factories, all Sprint 1 tests, S1-09 design system and login page, `seed_demo` fix (#6–#10, 29 Oct); code-review fixes 30 Oct (PO set per cohort P13, excused grades P6, grades from another offering ignored, prod logging, Docker ports on 127.0.0.1). 248 tests, 94% coverage |
-| Sprint 2 | 🔄 S2-02 permissions + permission matrix (#5, Fatma, 28 Oct). On 30 Oct (Onur, pushed to `develop`): S2-01 login, role-based home, role switcher, navbar; S2-03 department pages (terms, courses, offerings, enrollments, PO sets); S2-09 password reset; S2-04 LO/assessment editors + setup checklist; S2-05 both weight grids (HTMX validation, stale-edit 409); S2-07 mapping lint L001–L007; S2-06 grade sheet (HTMX save, keyboard nav). 932 tests, 92% coverage. Left: S2-08 staging (needs a VPS, DuckDNS and GitHub secrets) |
-| Staging deployment | ⏳ S2-08: blocked on choosing and paying for the VPS (D14) |
-| Tier 1 features | ⏳ (Sprints 4–7) |
+| GitHub repo | ✅ created 16 Oct, public, `develop` default; Fatmaaa-Demir and ZeynepUygun05 have write access |
+| Branch protection | ✅ `main` and `develop` need a PR with green `lint`, `test`, `deploy-check`, and the branch must be up to date with its target (`gh pr update-branch`). No approval required |
+| Backlog in GitHub Projects | ❌ never set up (S0-02). Needed for CSE 311 report Section 1, see §0.1a |
+| Hosting | ✅ production on Railway since 10 Nov (replaces the VPS plan, S2-08 and S3-06). Deployed by hand with `railway up --service web`; no CD workflow yet. **Production still runs the 12 Nov code** |
+| Baseline (Sprints 1–3) | ✅ all B1–B12 done. Only S4-04 (bug fixes) is left |
+| Sprint 4 | ✅ S4-01 diagrams, S4-02 / S5-01 joint checkpoint (12 Nov) |
+| Sprints 5–7 | ⏸ paused for midterms, nothing merged 12 Nov – 8 Dec |
+| Sprint 8 | 🔄 9 Dec, PRs #21–#30, 31 points: S4-03 bulk grade upload; S5-02 Celery worker; S5-03 Claude extraction; S5-04 validation; S6-01 syllabus upload and status page; S6-02 review screen; S6-03 apply. 1,510 tests |
+| AI syllabus reader | ⚠️ works end to end against a fake Claude in tests; **never run against the real API** (no `ANTHROPIC_API_KEY` yet, locally or on Railway) |
 
-**Blockers:** none.
+**Blockers:** Anthropic API key (Onur). Production deploy of the Sprint 8 work (Onur).
+
+## 0.1a Where to pick up
+
+*Written 9 Dec. Feature freeze is **Mon 21 Dec**, so Sprint 9 (14 – 20 Dec) is the last building week. Sprint 10 is
+freeze week and has both second midterms (CSE 311 on 22 Dec, CSE 321 on 24 Dec), so **report drafts are due Sun 20 Dec**,
+not during freeze week. Final demo and printed reports: Tue 29 – Wed 30 Dec.*
+
+**First, get the new code (everyone):**
+
+```bash
+git checkout develop && git pull
+uv sync                       # Sprint 8 added openpyxl and anthropic
+uv run python manage.py migrate
+uv run pytest -q              # about 1,500 tests, all should pass
+```
+
+Leave `CELERY_EAGER=True` in your `.env` (see `.env.example`): background jobs then run inside `runserver`, so you
+don't need a separate worker. You don't need an `ANTHROPIC_API_KEY` either: every test uses a fake Claude. Without a
+key, a syllabus upload ends with "Syllabus reading isn't configured on this server", which is expected.
+
+**How every change lands (since 9 Dec):** branch off `develop` → commit → push → open a pull request into `develop` →
+wait for the three CI checks (`lint`, `test`, `deploy-check`) to go green → merge. If GitHub says the branch is out of
+date, run `gh pr update-branch <number>` (or press "Update branch") and wait for CI again. Nobody pushes straight to
+`develop`. Small PRs: one story or one bug each. Branch names: `feature/S7-04-profile-v2`, `fix/<issue#>-<slug>`.
+
+**Who does what next:**
+
+| Who | Story | Pts | What it means now | Guide |
+|---|---|---|---|---|
+| Fatmanur | S4-04 bug fixes | 2 | There was no Sprint 3 review, so do the review yourself: run the whole demo path locally (head → instructor sets up a course → **bulk upload** the files in `seed/grades/` → publish → student profile) with the browser console open. Each bug becomes a GitHub issue; fix the `demo-path` and `data-wrong` ones, one PR each, with a failing test first | `docs/build/sprint-04-05.md`, "S4-04" |
+| Fatmanur | S7-04 student profile v2 | 5 | Radar chart, per-course breakdown, trend over terms, summary sentence. Builds on the profile v1 you wrote (S3-02) | `docs/build/sprint-07.md`, "S7-04" |
+| Zeynep | S8-02 (cut down) score materialized view | 2 | One PostgreSQL materialized view of PO scores for the department page, a `refresh_scores` command, and `EXPLAIN ANALYZE` before and after. This is what CSE 321 report Section 4 asks about ("materialized views or cubes") | `docs/build/sprint-08-10.md`, "S8-02" (skip the precomputed tables, keep the view) |
+| Zeynep | S9-02 CSE 321 final report draft | 3 | Sections 1–6, see [§13.5](#135-final-cse-321-report-where-each-section-comes-from). Start from the checkpoint report (`docs/checkpoint/`) and `docs/reports/cse321-notes.md`. Section 3 (data model) and Section 4 (indexes, views, fault tolerance) are yours | §13.5 |
+| Onur | S9-01 CSE 311 final report draft | 3 | Sections 1–6, see [§13.4](#134-final-cse-311-report-where-each-section-comes-from). Section 2 starts from `docs/process/velocity.md` | §13.4 |
+| Onur | Process evidence | — | First real release (`release/v0.8.0` → `main`, tag) for report Section 4; GitHub Project board for Section 1; CD workflow to Railway for Section 5; Anthropic key and production deploy | §9 |
+
+**Cut on 9 Dec** (stay on the backlog as "after the course", don't start them): S5-05, S6-04, S6-05, S7-01, S7-02,
+S7-03, S7-05, S7-06, S7-07, S4-05, and all Tier 2 except the cut-down S8-02. The demo script in
+[§13.3](#133-final-demo-tue-29--wed-30-dec) still shows some of these and gets rewritten in Sprint 9.
 
 ## 0.2 Decisions to review before Sprint 1
 
@@ -4244,28 +4287,34 @@ CSE 311 midterm Tue 10 Nov. **CSE 321 presentation + report Thu 12 Nov.** Foreca
 
 **Checkpoint:** run the full demo script (§13.3) on production without touching the admin. If anything fails, Sprint 8 fixes it before any Tier 2 work.
 
-## Sprint 8 — Buffer, then Tier 2 (Mon 7 – Sun 13 Dec)
+## Sprint 8 — Restart (Mon 7 – Sun 13 Dec)
 
-Order: (1) carry-overs from Sprints 6–7, (2) bugs from the Sprint 7 demo run, (3) Tier 2 by priority.
+*Re-planned 9 Dec, after nothing was merged in Sprints 5–7. The original Sprint 8 was Tier 2 (S8-01 to S8-04);
+all of it is cut except a cut-down S8-02, moved to Sprint 9. See `docs/process/velocity.md`, "Re-plan, 9 Dec".*
+
+| ID | Story | Pts | Status |
+|---|---|---|---|
+| S4-03 | Bulk upload: dry run report + confirm + golden-file tests | 5 | ✅ #21, #22 |
+| S5-02 | Celery worker (same Railway container as the web app); eager mode in tests; `on_commit` enqueue helper | 2 | ✅ #24 |
+| S5-03 | Claude extraction: `schemas.py`, `prompts.py`, `extract_syllabus()` | 5 | ✅ #25, #27 |
+| S5-04 | Validation and derivation pure functions + fixture tests | 3 | ✅ #26 |
+| S6-01 | `IngestionJob`, upload view, Celery task with retries, status polling page | 5 | ✅ #28 |
+| S6-03 | Apply service: one transaction, replace rules, audit | 3 | ✅ #29 |
+| S6-02 | Review screen: editable LOs, assessments, both grids, origin labels, warnings | 8 | ✅ #30 |
+| — | Real-syllabus test against the Claude API (needs the key) | — | ⏳ Onur |
+
+## Sprint 9 — Last building week, reports drafted (Mon 14 – Sun 20 Dec)
+
+*Re-planned 9 Dec. Owners are names now; see [§0.1a](#01a-where-to-pick-up) for what each story means at this point.*
 
 | ID | Story | Pts | Owner |
 |---|---|---|---|
-| S8-01 | T2.1 Clone last term's setup | 2 | B |
-| S8-02 | T2.3 Precomputed score tables + materialized views + `refresh_scores` | 5 | A |
-| S8-03 | T2.2 Completion tracker + reminder emails (Celery beat) | 5 | C |
-| S8-04 | T2.4 PO transcript PDF | 3 | B |
-
-## Sprint 9 — Tier 2 continued, reports drafted (Mon 14 – Sun 20 Dec)
-
-| ID | Story | Pts | Owner |
-|---|---|---|---|
-| S9-01 | Final CSE 311 report first draft (Sections 1–6) | 3 | C + all |
-| S9-02 | Final CSE 321 report first draft (Sections 1–6) | 3 | A + all |
-| S9-03 | T2.5 Turkish / English | 5 | B |
-| S9-04 | T2.10 Sentry + uptime check | 1 | C |
-| S9-05 | T2.8 TA role | 3 | A |
-| S9-06 | T2.9 OBS course page import | 3 | A |
-| S9-07 | T2.6 Multi-program UI + second seeded program | 3 | C |
+| S4-04 | Baseline bug fixes (self-run review of the demo path) | 2 | Fatmanur |
+| S7-04 | Student profile v2: radar, per-course breakdown, trend, summary sentence | 5 | Fatmanur |
+| S8-02 | Cut down: PO score materialized view + `refresh_scores` + `EXPLAIN ANALYZE` | 2 | Zeynep |
+| S9-02 | Final CSE 321 report first draft (Sections 1–6) | 3 | Zeynep + all |
+| S9-01 | Final CSE 311 report first draft (Sections 1–6) | 3 | Onur + all |
+| — | Release `v0.8.0` to `main`, backlog board, CD workflow, production deploy | — | Onur |
 
 ## Sprint 10 — Freeze (Mon 21 – Sun 27 Dec)
 
