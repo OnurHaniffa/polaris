@@ -201,6 +201,24 @@ def _grade_upload_job(attr: str) -> Callable[[World], dict]:
     return kwargs
 
 
+def _syllabus_job(attr: str) -> Callable[[World], dict]:
+    """A PENDING syllabus job on that offering (S6-01). Built directly: the service refuses a closed term."""
+
+    def kwargs(world):
+        from apps.ingestion.models import IngestionJob
+
+        job = IngestionJob.objects.create(
+            offering=getattr(world, attr),
+            kind=IngestionJob.Kind.SYLLABUS,
+            file="uploads/matrix.pdf",
+            original_filename="syllabus.pdf",
+            created_by=world.users["head"],
+        )
+        return {"job_id": job.pk}
+
+    return kwargs
+
+
 def offering_rows(name, method, kwargs_for, open_expect=WRITE_OPEN, closed_expect=WRITE_CLOSED):
     """The same URL on the open and on the closed offering."""
     return [
@@ -289,6 +307,9 @@ ROWS: list[Row] = [
     *offering_rows("grading:publish", "GET", _with_assessment),
     *offering_rows("grading:unpublish", "GET", _with_assessment),
     *offering_rows("grading:upload", "GET", offering_kwargs),
+    *offering_rows("ingestion:start", "GET", offering_kwargs),
+    *offering_rows("ingestion:job", "GET", _syllabus_job),
+    *offering_rows("ingestion:status", "GET", _syllabus_job),
     *offering_rows("grading:upload_map", "GET", _grade_upload_job),
     *offering_rows("grading:upload_preview", "GET", _grade_upload_job),
     # Confirm redirects: to the sheet when it saved, back to the preview when the file has errors.

@@ -161,3 +161,13 @@
   background: var(--pl-primary, #1f3a5f);
   opacity: 0.75;
 }
+
+/* Drop zone around a file input (S6-01). The input is visually hidden, not display:none, so it keeps
+   keyboard focus; :focus-within shows a keyboard user where they are. */
+.pl-dropzone { position: relative; display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  padding: 2.5rem 1rem; border: 2px dashed var(--bs-border-color); border-radius: .75rem;
+  text-align: center; cursor: pointer; }
+.pl-dropzone:focus-within, .pl-dropzone.is-dragover { border-color: var(--pl-primary); background: var(--bs-tertiary-bg); }
+.pl-dropzone input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pl-dropzone__title { font-weight: 600; }
+.pl-dropzone__hint { color: var(--bs-secondary-color); font-size: .875rem; }
