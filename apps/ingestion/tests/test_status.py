@@ -30,9 +30,8 @@ def test_running_job_keeps_polling(client, wizard, make_job, status):
     assert "<html" not in html  # partial only
 
 
-@pytest.mark.xfail(strict=True, reason="needs the review screen, S6-02")
 def test_ready_job_redirects_htmx_to_review(client, wizard, make_job):
-    job = make_job("ready", result={})
+    job = make_job("ready", result={"draft": {}})
     client.force_login(wizard.instructor)
     resp = client.get(reverse("ingestion:status", args=[job.pk]), HTTP_HX_REQUEST="true")
     assert resp["HX-Redirect"] == reverse("ingestion:review", args=[job.pk])

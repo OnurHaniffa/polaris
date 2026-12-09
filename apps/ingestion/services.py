@@ -237,3 +237,16 @@ def discard_job(user, job: IngestionJob) -> IngestionJob:
         job.save(update_fields=["status", "updated_at"])
         audit.record(user, "syllabus.discard", job, offering=job.offering)
     return job
+
+
+def save_review(user, job: IngestionJob, draft: ReviewDraft) -> IngestionJob:
+    """Store the edited draft on the job. Not audited: the draft isn't course data, and the audit
+    trail records what Apply writes. Locks the job so a Save and an Apply in two tabs can't interleave."""
+    with transaction.atomic():
+        job = IngestionJob.objects.select_for_update().get(pk=job.pk)
+        if job.status != IngestionJob.Status.READY:
+            raise ValidationError(f"This upload can no longer be edited (it is {job.get_status_display().lower()}).")
+        job.result = {**(job.result or {}), "draft": draft.to_json()}  # keeps the raw extraction and prompt version
+        job.warnings = list(draft.warnings)
+        job.save(update_fields=["result", "warnings", "updated_at"])
+    return job

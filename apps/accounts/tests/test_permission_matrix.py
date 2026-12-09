@@ -219,6 +219,36 @@ def _syllabus_job(attr: str) -> Callable[[World], dict]:
     return kwargs
 
 
+def _ready_syllabus_job(attr: str) -> Callable[[World], dict]:
+    """A READY syllabus job holding a one-LO, one-assessment review draft (S6-02, S6-03)."""
+
+    def kwargs(world):
+        from decimal import Decimal
+
+        from apps.ingestion.models import IngestionJob
+        from apps.ingestion.validation import DraftALO, DraftAssessment, DraftCourse, DraftLO, Origin, ReviewDraft
+
+        draft = ReviewDraft(
+            course=DraftCourse(code="CSE 311"),
+            los=[DraftLO("l1", 1, "Explain design choices")],
+            assessments=[DraftAssessment("a1", "Final", "final", Decimal("100"), Decimal("100"))],
+            a_lo=[DraftALO("a1", "l1", Decimal("100"), Origin.DERIVED)],
+            lo_po=[],
+        )
+        job = IngestionJob.objects.create(
+            offering=getattr(world, attr),
+            kind=IngestionJob.Kind.SYLLABUS,
+            status=IngestionJob.Status.READY,
+            file="uploads/matrix.pdf",
+            original_filename="syllabus.pdf",
+            created_by=world.users["head"],
+            result={"draft": draft.to_json()},
+        )
+        return {"job_id": job.pk}
+
+    return kwargs
+
+
 def offering_rows(name, method, kwargs_for, open_expect=WRITE_OPEN, closed_expect=WRITE_CLOSED):
     """The same URL on the open and on the closed offering."""
     return [
@@ -310,6 +340,9 @@ ROWS: list[Row] = [
     *offering_rows("ingestion:start", "GET", offering_kwargs),
     *offering_rows("ingestion:job", "GET", _syllabus_job),
     *offering_rows("ingestion:status", "GET", _syllabus_job),
+    *offering_rows("ingestion:review", "GET", _ready_syllabus_job),
+    # Apply with an empty POST is an invalid review form: the page comes back with 422.
+    *offering_rows("ingestion:apply", "POST", _ready_syllabus_job, _status(WRITE_OPEN, 422)),
     # Discard redirects back to the offering page.
     *offering_rows("ingestion:discard", "POST", _syllabus_job, _status(WRITE_OPEN, 302)),
     *offering_rows("grading:upload_map", "GET", _grade_upload_job),

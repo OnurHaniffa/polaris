@@ -163,3 +163,17 @@ def test_discard_then_apply_is_refused(wizard, ready_job):
     with pytest.raises(ValidationError):
         apply_syllabus_job(wizard.instructor, ready_job)
     assert AuditEvent.objects.filter(action="syllabus.discard").count() == 1
+
+
+def test_apply_view_saves_edits_then_applies(client, wizard, ready_job, draft):
+    from django.urls import reverse
+
+    from .test_review import _post_from
+
+    client.force_login(wizard.instructor)
+    post = _post_from(draft, wizard.po_set, **{"lopo__l1__2": "3"})
+    resp = client.post(reverse("ingestion:apply", args=[ready_job.pk]), post)
+    assert resp.status_code == 302
+    assert resp.url == reverse("outcomes:mapping", args=[wizard.offering.pk])
+    w = LOPOWeight.objects.get(learning_outcome__number=1, program_outcome__number=2)
+    assert (w.weight, w.source, w.rationale) == (3, Source.MANUAL, "")
