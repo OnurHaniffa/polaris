@@ -1,0 +1,184 @@
+from decimal import Decimal
+
+import pytest
+from django.core.files.base import ContentFile
+from django.http import QueryDict
+from django.urls import reverse
+
+from apps.ingestion.models import IngestionJob
+from apps.ingestion.review import (
+    A_LO,
+    LO_PO,
+    ReviewForm,
+    build_review_grids,
+    cell_name,
+    course_mismatches,
+    review_warnings,
+)
+from apps.ingestion.validation import Origin, ReviewDraft
+
+from .conftest import make_draft
+
+
+def _post_from(form_draft, po_set, **overrides):
+    """Build the POST a browser would send for an unchanged review page, then apply overrides."""
+    data = {
+        "lo-TOTAL_FORMS": str(len(form_draft.los) + 1),
+        "lo-INITIAL_FORMS": str(len(form_draft.los)),
+        "lo-MIN_NUM_FORMS": "0",
+        "lo-MAX_NUM_FORMS": "1000",
+        "as-TOTAL_FORMS": str(len(form_draft.assessments) + 1),
+        "as-INITIAL_FORMS": str(len(form_draft.assessments)),
+        "as-MIN_NUM_FORMS": "0",
+        "as-MAX_NUM_FORMS": "1000",
+    }
+    for i, lo in enumerate(form_draft.los):
+        data |= {f"lo-{i}-key": lo.key, f"lo-{i}-description": lo.description, f"lo-{i}-source_quote": lo.source_quote}
+    for i, a in enumerate(form_draft.assessments):
+        data |= {
+            f"as-{i}-key": a.key,
+            f"as-{i}-name": a.name,
+            f"as-{i}-kind": a.kind,
+            f"as-{i}-max_score": str(a.max_score),
+            f"as-{i}-course_weight": str(a.course_weight),
+            f"as-{i}-source_quote": a.source_quote,
+        }
+    a_grid, p_grid = build_review_grids(form_draft, list(po_set.outcomes.order_by("number")))
+    for grid in (a_grid, p_grid):
+        for row in grid.rows:
+            for cell in row.cells:
+                data[cell.name] = cell.value
+    data.update(overrides)
+    q = QueryDict(mutable=True)
+    for k, v in data.items():
+        q[k] = v
+    return q
+
+
+def test_unchanged_post_keeps_every_origin(wizard, draft):
+    form = ReviewForm(draft, wizard.po_set, data=_post_from(draft, wizard.po_set))
+    assert form.is_valid(), (form.cell_errors, form.non_form_errors)
+    out = form.to_draft()
+    assert {(c.assessment_key, c.lo_key, c.origin) for c in out.a_lo} == {
+        ("a1", "l1", Origin.DERIVED),
+        ("a1", "l2", Origin.DERIVED),
+        ("a2", "l2", Origin.DOCUMENT),
+    }
+    assert {(c.lo_key, c.po_number, c.origin) for c in out.lo_po} == {
+        ("l1", 1, Origin.DOCUMENT),
+        ("l1", 2, Origin.AI_SUGGESTED),
+        ("l2", 3, Origin.AI_SUGGESTED),
+    }
+    assert next(c for c in out.lo_po if c.po_number == 2).rationale == "Design trade-offs need analysis."
+
+
+def test_editing_an_ai_cell_makes_it_manual_and_drops_rationale(wizard, draft):
+    post = _post_from(draft, wizard.po_set, **{cell_name(LO_PO, "l1", 2): "3"})
+    form = ReviewForm(draft, wizard.po_set, data=post)
+    assert form.is_valid()
+    cell = next(c for c in form.to_draft().lo_po if (c.lo_key, c.po_number) == ("l1", 2))
+    assert (cell.weight, cell.origin, cell.rationale) == (3, Origin.MANUAL, "")
+
+
+def test_clearing_a_cell_removes_the_arrow(wizard, draft):
+    post = _post_from(draft, wizard.po_set, **{cell_name(A_LO, "a1", "l1"): ""})
+    form = ReviewForm(draft, wizard.po_set, data=post)
+    assert form.is_valid()
+    assert ("a1", "l1") not in {(c.assessment_key, c.lo_key) for c in form.to_draft().a_lo}
+
+
+@pytest.mark.parametrize("raw", ["0", "6", "2.5", "abc"])
+def test_invalid_lo_po_cell_is_reported_and_nothing_saved(wizard, draft, raw):
+    name = cell_name(LO_PO, "l2", 1)
+    form = ReviewForm(draft, wizard.po_set, data=_post_from(draft, wizard.po_set, **{name: raw}))
+    assert not form.is_valid()
+    assert name in form.cell_errors
+    a_grid, p_grid = form.grids()
+    cell = next(c for row in p_grid.rows for c in row.cells if c.name == name)
+    assert cell.value == raw and cell.error  # re-rendered with what the user typed
+
+
+def test_deleting_an_lo_drops_its_cells_and_renumbers(wizard, draft):
+    post = _post_from(draft, wizard.po_set, **{"lo-0-DELETE": "on"})
+    form = ReviewForm(draft, wizard.po_set, data=post)
+    assert form.is_valid()
+    out = form.to_draft()
+    assert [(lo.key, lo.number) for lo in out.los] == [("l2", 1)]
+    assert all(c.lo_key == "l2" for c in out.a_lo + out.lo_po)
+
+
+def test_new_lo_gets_a_fresh_key_and_appears_in_the_grids(wizard, draft):
+    post = _post_from(draft, wizard.po_set, **{"lo-2-description": "Write tests first"})
+    form = ReviewForm(draft, wizard.po_set, data=post)
+    assert form.is_valid()
+    out = form.to_draft()
+    assert [lo.number for lo in out.los] == [1, 2, 3]
+    assert out.los[2].key == "n1"
+    a_grid, _ = build_review_grids(out, wizard.pos)
+    assert [col.label for col in a_grid.cols] == ["LO 1", "LO 2", "LO 3"]
+    assert any("LO 3 is not measured" in w for w in out.warnings)
+
+
+def test_duplicate_assessment_names_are_refused(wizard, draft):
+    form = ReviewForm(draft, wizard.po_set, data=_post_from(draft, wizard.po_set, **{"as-1-name": "midterm i"}))
+    assert not form.is_valid()
+    assert "same name" in form.non_form_errors[0]
+
+
+def test_warnings_cover_weights_unmeasured_and_level():
+    d = make_draft()
+    d.assessments[0].course_weight = Decimal("30")
+    d.lo_po[0].weight = 5
+    d.course_po_levels[1] = 3
+    texts = review_warnings(d)
+    assert "Course weights sum to 90%, not 100%." in texts
+    assert any("above the syllabus's course-level contribution (3)" in t for t in texts)
+
+
+def test_course_mismatch_ignores_spacing_and_case(wizard, draft):
+    wizard.offering.course.code = "cse311"
+    wizard.offering.course.title = "Software Engineering"
+    wizard.offering.course.credits = Decimal("3")
+    wizard.offering.course.ects = Decimal("5")
+    assert course_mismatches(draft, wizard.offering) == ["ECTS: syllabus says 6, catalog says 5"]
+
+
+@pytest.fixture
+def ready_job(wizard, draft):
+    return IngestionJob.objects.create(
+        offering=wizard.offering,
+        kind=IngestionJob.Kind.SYLLABUS,
+        status=IngestionJob.Status.READY,
+        file=ContentFile(b"%PDF-1.4", name="x.pdf"),
+        original_filename="cse311.pdf",
+        created_by=wizard.instructor,
+        result={"draft": draft.to_json()},
+        warnings=draft.warnings,
+    )
+
+
+def test_review_page_shows_origins_and_rationale(client, wizard, ready_job):
+    client.force_login(wizard.instructor)
+    html = client.get(reverse("ingestion:review", args=[ready_job.pk])).content.decode()
+    assert "pl-cell--ai_suggested" in html and "pl-cell--derived" in html and "pl-cell--document" in html
+    assert 'title="Design trade-offs need analysis."' in html
+    assert "Source in the syllabus" in html
+
+
+def test_save_draft_stores_edits_but_writes_nothing_to_the_course(client, wizard, ready_job, draft):
+    client.force_login(wizard.instructor)
+    post = _post_from(draft, wizard.po_set, **{cell_name(LO_PO, "l1", 2): "3"})
+    resp = client.post(reverse("ingestion:review", args=[ready_job.pk]), post)
+    assert resp.status_code == 302
+    ready_job.refresh_from_db()
+    saved = ReviewDraft.from_json(ready_job.result["draft"])
+    assert next(c for c in saved.lo_po if c.po_number == 2).origin == Origin.MANUAL
+    assert not wizard.offering.learning_outcomes.exists()  # T1.2 AC2
+    assert not wizard.offering.assessments.exists()
+
+
+def test_review_of_applied_job_redirects(client, wizard, ready_job):
+    IngestionJob.objects.filter(pk=ready_job.pk).update(status=IngestionJob.Status.APPLIED)
+    client.force_login(wizard.instructor)
+    resp = client.get(reverse("ingestion:review", args=[ready_job.pk]))
+    assert resp.status_code == 302 and resp.url == reverse("ingestion:job", args=[ready_job.pk])

@@ -21,3 +21,6 @@ class SyllabusUploadForm(forms.Form):
         except UnsupportedFile as e:
             raise forms.ValidationError(str(e)) from e
         return f
+
+
+from .review import ReviewForm  # noqa: E402,F401  (the code map lists ReviewForm under forms)
