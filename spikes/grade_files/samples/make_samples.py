@@ -1,5 +1,5 @@
-"""Generate the sample gradebook files for the S3-08 spike and the T1.1 golden tests.
-Run from the repo root:  uv run python seed/grades/make_samples.py
+"""Generate the sample gradebook files for the S3-08 spike (the T1.1 golden files live in seed/grades/).
+Run from the repo root:  uv run python spikes/grade_files/samples/make_samples.py
 Deterministic: the same files every time."""
 
 from __future__ import annotations

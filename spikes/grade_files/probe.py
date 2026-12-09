@@ -1,5 +1,5 @@
 """S3-08 throwaway probe. NOT product code. Delete after S4-03 is merged.
-Run:  uv run python spikes/grade_files/probe.py seed/grades/*.csv seed/grades/*.xlsx"""
+Run:  uv run python spikes/grade_files/probe.py spikes/grade_files/samples/*.csv spikes/grade_files/samples/*.xlsx"""
 
 from __future__ import annotations
 
