@@ -27,7 +27,7 @@ RUN SECRET_KEY=build DATABASE_URL=sqlite:////tmp/build.db REDIS_URL=redis://loca
 RUN useradd --create-home app && chown -R app /app
 USER app
 
-# Migrate on start: one replica, and it works the same on Railway, a VPS or locally.
-# (Railway ignores railway.toml pre-deploy commands on services created after its
-# config-as-code deprecation.) Railway sets PORT.
-CMD ["sh", "-c", "python manage.py migrate --noinput && exec gunicorn config.wsgi --bind 0.0.0.0:${PORT:-8000} --workers 2 --access-logfile -"]
+# Migrate, then run gunicorn and the Celery worker in this one container (see scripts/start.sh).
+# Migrating on start works the same on Railway, a VPS or locally; Railway ignores railway.toml
+# pre-deploy commands on services created after its config-as-code deprecation. Railway sets PORT.
+CMD ["scripts/start.sh"]
