@@ -249,3 +249,34 @@ Polaris.poBarChart = function (canvasId, dataId) {
     plugins: [thresholdLine],
   });
 };
+// Drag-and-drop for file inputs wrapped in <label data-dropzone> (S6-01). The input stays a
+// real, focusable file picker; dropping a file just fills it, so the normal form submit uploads it.
+(function dropzones() {
+  "use strict";
+
+  function initDropzones(root) {
+    root.querySelectorAll("[data-dropzone]").forEach(function (zone) {
+      var input = zone.querySelector("input[type=file]");
+      var nameEl = zone.querySelector("[data-dropzone-name]");
+      if (!input) return;
+      var showName = function () {
+        if (nameEl) nameEl.textContent = input.files.length ? "Selected: " + input.files[0].name : "";
+      };
+      ["dragenter", "dragover"].forEach(function (ev) {
+        zone.addEventListener(ev, function (e) { e.preventDefault(); zone.classList.add("is-dragover"); });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        zone.addEventListener(ev, function () { zone.classList.remove("is-dragover"); });
+      });
+      zone.addEventListener("drop", function (e) {
+        e.preventDefault();
+        if (e.dataTransfer.files.length) {
+          input.files = e.dataTransfer.files;
+          showName();
+        }
+      });
+      input.addEventListener("change", showName);
+    });
+  }
+  document.addEventListener("DOMContentLoaded", function () { initDropzones(document); });
+})();

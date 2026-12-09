@@ -56,7 +56,7 @@
             {% if perms_for.can_edit %}
               <p class="text-center mb-0">
                 <a class="btn btn-primary" href="{% url 'outcomes:lo_create' offering_id=offering.pk %}">+ Add the first outcome</a>
-                {# S6-01 adds an "Upload syllabus instead" button here. #}
+                <a class="btn btn-outline-primary" href="{% url 'ingestion:start' offering_id=offering.pk %}">Upload syllabus instead</a>
               </p>
             {% endif %}
           </div>

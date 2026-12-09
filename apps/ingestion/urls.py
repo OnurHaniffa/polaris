@@ -1,0 +1,11 @@
+from django.urls import path
+
+from . import views
+
+app_name = "ingestion"
+
+urlpatterns = [
+    path("offerings/<int:offering_id>/syllabus/", views.start, name="start"),
+    path("ingestion/<int:job_id>/", views.job, name="job"),
+    path("ingestion/<int:job_id>/status/", views.status, name="status"),
+]

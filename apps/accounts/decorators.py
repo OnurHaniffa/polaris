@@ -80,3 +80,33 @@ def require_offering_access(*, edit: bool = False, lookup=None):
         return wrapped
 
     return decorator
+
+
+def require_job_access(view):
+    """For /ingestion/<job_id>/... views: load the syllabus job and apply the same rules as
+    require_offering_access(edit=True) to the job's offering. Passes job=, offering= and perms_for=.
+
+    404 if the job doesn't exist, isn't a syllabus job, or the user can't see its course; 403 if
+    they can see it but the term is closed. Anonymous users go to the login page."""
+
+    @wraps(view)
+    def wrapped(request, *args, job_id, **kwargs):
+        from apps.ingestion.models import IngestionJob
+
+        if not request.user.is_authenticated:
+            return redirect_to_login(request.get_full_path())
+        job = (
+            IngestionJob.objects.select_related("offering__course__program", "offering__term", "created_by")
+            .filter(pk=job_id, kind=IngestionJob.Kind.SYLLABUS)
+            .first()
+        )
+        if job is None:
+            raise Http404("Page not found")
+        perms = offering_perms(request.user, job.offering)
+        if not perms.can_view:
+            raise Http404("Page not found")
+        if not perms.can_edit:
+            raise PermissionDenied(closed_term_message(job.offering.term))
+        return view(request, *args, job=job, offering=job.offering, perms_for=perms, **kwargs)
+
+    return wrapped
