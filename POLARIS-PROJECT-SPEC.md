@@ -87,7 +87,7 @@ uv run pytest -q              # about 1,500 tests, all should pass
 
 Leave `CELERY_EAGER=True` in your `.env` (see `.env.example`): background jobs then run inside `runserver`, so you
 don't need a separate worker. You don't need an `ANTHROPIC_API_KEY` either: every test uses a fake Claude. Without a
-key, the syllabus upload page shows a "not configured" error, which is expected.
+key, a syllabus upload ends with "Syllabus reading isn't configured on this server", which is expected.
 
 **How every change lands (since 9 Dec):** branch off `develop` → commit → push → open a pull request into `develop` →
 wait for the three CI checks (`lint`, `test`, `deploy-check`) to go green → merge. If GitHub says the branch is out of
@@ -4294,12 +4294,12 @@ all of it is cut except a cut-down S8-02, moved to Sprint 9. See `docs/process/v
 
 | ID | Story | Pts | Status |
 |---|---|---|---|
-| S4-03 | Bulk upload: dry run report + confirm + golden-file tests | 5 | ✅ #21 |
-| S5-02 | Celery worker (same Railway container as the web app); eager mode in tests; `on_commit` enqueue helper | 2 | ✅ #23 |
-| S5-03 | Claude extraction: `schemas.py`, `prompts.py`, `extract_syllabus()` | 5 | ✅ #24 |
-| S5-04 | Validation and derivation pure functions + fixture tests | 3 | ✅ #25 |
-| S6-01 | `IngestionJob`, upload view, Celery task with retries, status polling page | 5 | ✅ #26–#27 |
-| S6-03 | Apply service: one transaction, replace rules, audit | 3 | ✅ #28–#29 |
+| S4-03 | Bulk upload: dry run report + confirm + golden-file tests | 5 | ✅ #21, #22 |
+| S5-02 | Celery worker (same Railway container as the web app); eager mode in tests; `on_commit` enqueue helper | 2 | ✅ #24 |
+| S5-03 | Claude extraction: `schemas.py`, `prompts.py`, `extract_syllabus()` | 5 | ✅ #25, #27 |
+| S5-04 | Validation and derivation pure functions + fixture tests | 3 | ✅ #26 |
+| S6-01 | `IngestionJob`, upload view, Celery task with retries, status polling page | 5 | ✅ #28 |
+| S6-03 | Apply service: one transaction, replace rules, audit | 3 | ✅ #29 |
 | S6-02 | Review screen: editable LOs, assessments, both grids, origin labels, warnings | 8 | ✅ #30 |
 | — | Real-syllabus test against the Claude API (needs the key) | — | ⏳ Onur |
 
