@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load polaris %}
+{% block title %}Check upload · {{ offering.course.code }}{% endblock %}
+{% block content %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+
+<h2 class="h4">{% if applied %}Upload saved{% else %}Check before saving{% endif %}</h2>
+{% if applied %}
+  <div class="alert alert-success" role="status">
+    {{ job.original_filename }} was applied {{ job.applied_at|date:"j M Y H:i" }}: {{ applied.created }} created, {{ applied.updated }} changed, as drafts.
+  </div>
+{% else %}
+  <p class="text-body-secondary">{{ job.original_filename }} · nothing has been saved yet.</p>
+{% endif %}
+
+<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
+  <div class="col"><div class="card card-body text-center">
+    <div class="fs-3 pl-num">{{ summary.create }}</div><div class="small">grade{{ summary.create|pluralize }} will be created</div></div></div>
+  <div class="col"><div class="card card-body text-center">
+    <div class="fs-3 pl-num">{{ summary.update }}</div><div class="small">grade{{ summary.update|pluralize }} will change</div></div></div>
+  <div class="col"><div class="card card-body text-center">
+    <div class="fs-3 pl-num">{{ summary.unchanged }}</div><div class="small">already up to date</div></div></div>
+  <div class="col"><div class="card card-body text-center">
+    <div class="fs-3 pl-num">{{ summary.cell_errors|add:summary.row_errors }}</div><div class="small">problem{{ summary.cell_errors|add:summary.row_errors|pluralize }} to fix</div></div></div>
+</div>
+
+{% if report.cell_errors or report.errors %}
+<section class="mb-4" aria-labelledby="errors-h">
+  <h3 id="errors-h" class="h5">Problems: these cells and rows will not be saved</h3>
+  <table class="table table-sm">
+    <thead><tr><th>Where</th><th>Student</th><th>Value</th><th>Problem</th></tr></thead>
+    <tbody>
+      {% for e in report.errors %}
+        <tr><td>Row{{ e.rows|length|pluralize }} {{ e.rows|join:", " }}</td><td>{{ e.student_number|default:"—" }}</td><td></td><td>{{ e.message }}</td></tr>
+      {% endfor %}
+      {% for e in report.cell_errors %}
+        <tr><td class="font-monospace">{{ e.cell }}</td><td>{{ e.student_number }}</td><td><code>{{ e.raw }}</code></td><td>{{ e.message }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if report.warnings or report.missing_students or summary.empty %}
+<section class="mb-4" aria-labelledby="warnings-h">
+  <h3 id="warnings-h" class="h5">Worth a look</h3>
+  <ul>
+    {% for w in report.warnings %}<li>{{ w.message }}</li>{% endfor %}
+    {% if report.missing_students %}
+      <li>Enrolled but not in the file ({{ report.missing_students|length }}): {{ report.missing_students|join:", " }}. Their grades stay as they are.</li>
+    {% endif %}
+    {% if summary.empty %}<li>{{ summary.empty }} empty cell{{ summary.empty|pluralize }} left as they are.</li>{% endif %}
+  </ul>
+</section>
+{% endif %}
+
+{% if visible_changes %}
+<section class="mb-4" aria-labelledby="changes-h">
+  <h3 id="changes-h" class="h5">What will be saved (as drafts)</h3>
+  <div class="table-responsive" style="max-height: 28rem">
+    <table class="table table-sm table-striped pl-num">
+      <thead class="sticky-top"><tr><th>Cell</th><th>Student</th><th>Assessment</th><th>Now</th><th>After</th></tr></thead>
+      <tbody>
+        {% for c in visible_changes %}
+        <tr>
+          <td class="font-monospace">{{ c.cell }}</td><td>{{ c.student_number }}</td><td>{{ c.assessment_name }}</td>
+          <td>{% if c.old_excused %}excused{% elif c.old_score is None %}—{% else %}{{ c.old_score|weight }}{% endif %}</td>
+          <td class="fw-semibold">{% if c.new_excused %}excused{% else %}{{ c.new_score|weight }}{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+{% if not applied %}
+<form method="post" action="{% url 'grading:upload_confirm' offering_id=offering.pk job_id=job.pk %}" class="card card-body">
+  {% csrf_token %}
+  {% if report.has_blocking_errors %}
+    <div class="form-check mb-3">
+      <input class="form-check-input" type="checkbox" name="skip_invalid" id="skip_invalid">
+      <label class="form-check-label" for="skip_invalid">Skip the problem cells and rows, save everything else</label>
+    </div>
+  {% endif %}
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary"{% if not summary.create and not summary.update %} disabled{% endif %}>
+      Save {{ summary.create|add:summary.update }} draft grade{{ summary.create|add:summary.update|pluralize }}
+    </button>
+    <a class="btn btn-outline-secondary" href="{% url 'grading:upload_map' offering_id=offering.pk job_id=job.pk %}">Back to columns</a>
+  </div>
+  <p class="small text-body-secondary mt-2 mb-0">Students see nothing until you publish each assessment on the grade sheet.</p>
+</form>
+{% endif %}
+{% endblock %}

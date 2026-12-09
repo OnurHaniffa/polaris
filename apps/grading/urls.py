@@ -13,4 +13,8 @@ urlpatterns = [
     ),
     path("offerings/<int:offering_id>/grades/<int:assessment_id>/publish/", views.publish, name="publish"),
     path("offerings/<int:offering_id>/grades/<int:assessment_id>/unpublish/", views.unpublish, name="unpublish"),
+    path("offerings/<int:offering_id>/grades/upload/", views.upload, name="upload"),
+    path("offerings/<int:offering_id>/grades/upload/<int:job_id>/map/", views.upload_map, name="upload_map"),
+    path("offerings/<int:offering_id>/grades/upload/<int:job_id>/preview/", views.upload_preview, name="upload_preview"),
+    path("offerings/<int:offering_id>/grades/upload/<int:job_id>/confirm/", views.upload_confirm, name="upload_confirm"),
 ]

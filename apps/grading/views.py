@@ -11,11 +11,13 @@ from django_htmx.http import HttpResponseClientRedirect
 from apps.accounts.decorators import require_offering_access
 from apps.catalog.models import Enrollment
 from apps.core.navigation import offering_tabs
+from apps.ingestion.models import IngestionJob
 from apps.outcomes.models import Assessment
 
 from . import selectors, services
-from .forms import PublishForm, UnpublishForm
+from .forms import ColumnMappingForm, GradeUploadForm, PublishForm, UnpublishForm
 from .selectors import SheetCell
+from .upload import ColumnMapping, DryRunReport
 
 
 @login_required
@@ -154,3 +156,104 @@ def unpublish(request, *, offering, perms_for, assessment_id, **_):
             "form": form,
         },
     )
+
+
+# ---------- bulk upload (S4-03): upload -> match columns -> check -> confirm ----------
+
+
+def _grade_job(offering, job_id):
+    """A grade-upload job of THIS offering, or 404 (never another course's job)."""
+    return get_object_or_404(IngestionJob, pk=job_id, offering=offering, kind=IngestionJob.Kind.GRADES)
+
+
+def _upload_ctx(offering, perms_for, **extra):
+    return {"offering": offering, "perms_for": perms_for, "tabs": offering_tabs(offering, "grading:sheet"), **extra}
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@require_offering_access(edit=True)
+def upload(request, *, offering, perms_for, **_):
+    form = GradeUploadForm(request.POST or None, request.FILES or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            job = services.start_grade_upload(request.user, offering, form.cleaned_data["file"])
+        except ValidationError as exc:
+            form.add_error("file", exc)
+        else:
+            return redirect("grading:upload_map", offering_id=offering.pk, job_id=job.pk)
+    recent = offering.ingestion_jobs.filter(kind=IngestionJob.Kind.GRADES).select_related("created_by")[:5]
+    return render(request, "grading/upload.html", _upload_ctx(offering, perms_for, form=form, recent=recent))
+
+
+@login_required
+@require_http_methods(["GET", "POST"])
+@require_offering_access(edit=True)
+def upload_map(request, *, offering, perms_for, job_id, **_):
+    job = _grade_job(offering, job_id)
+    if job.status == IngestionJob.Status.APPLIED:
+        return redirect("grading:upload_preview", offering_id=offering.pk, job_id=job.pk)
+    rows = job.result["rows"]
+    guessed = ColumnMapping.from_dict(job.result["mapping"])
+    form = ColumnMappingForm(request.POST or None, header=rows[0], assessments=list(offering.assessments.all()), mapping=guessed)
+    if request.method == "POST" and form.is_valid():
+        try:
+            services.set_upload_mapping(request.user, job, form.to_mapping(previous=guessed))
+        except ValidationError as exc:
+            form.add_error(None, exc)
+        else:
+            return redirect("grading:upload_preview", offering_id=offering.pk, job_id=job.pk)
+    return render(
+        request,
+        "grading/upload_map.html",
+        _upload_ctx(
+            offering,
+            perms_for,
+            job=job,
+            form=form,
+            columns=list(form.columns(rows)),
+            fuzzy_cols=guessed.fuzzy_cols,
+            row_count=len(rows) - 1,
+        ),
+    )
+
+
+@login_required
+@require_GET
+@require_offering_access(edit=True)
+def upload_preview(request, *, offering, perms_for, job_id, **_):
+    job = _grade_job(offering, job_id)
+    if "report" not in (job.result or {}):
+        return redirect("grading:upload_map", offering_id=offering.pk, job_id=job.pk)
+    report = DryRunReport.from_dict(job.result["report"])
+    return render(
+        request,
+        "grading/upload_preview.html",
+        _upload_ctx(
+            offering,
+            perms_for,
+            job=job,
+            report=report,
+            summary=report.summary(),
+            applied=job.result.get("applied"),
+            visible_changes=[c for c in report.changes if c.kind != "unchanged"][:300],
+        ),
+    )
+
+
+@login_required
+@require_offering_access(edit=True)
+@require_POST  # innermost: the access check runs first, so a student never learns this URL exists
+def upload_confirm(request, *, offering, perms_for, job_id, **_):
+    job = _grade_job(offering, job_id)
+    try:
+        result = services.apply_grade_upload(request.user, job, skip_invalid=request.POST.get("skip_invalid") == "on")
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("grading:upload_preview", offering_id=offering.pk, job_id=job.pk)
+    messages.success(
+        request,
+        f"Saved {result.created} new and {result.updated} changed draft grades from {job.original_filename}. "
+        "Nothing is published yet: publish each assessment when you're ready.",
+    )
+    return redirect("grading:sheet", offering_id=offering.pk)
