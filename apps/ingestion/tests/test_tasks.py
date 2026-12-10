@@ -158,6 +158,9 @@ def test_context_too_long_fails_as_too_large(job, monkeypatch):
         api_error(openai.AuthenticationError, 401),
         api_error(openai.PermissionDeniedError, 403),
         api_error(openai.NotFoundError, 404),  # OPENAI_MODEL names a model this key can't use
+        api_error(openai.BadRequestError, 400, body={"code": "model_not_found", "param": "model"}),  # typo in OPENAI_MODEL
+        # OPENAI_MODEL names a model without reasoning, so it rejects reasoning.effort
+        api_error(openai.BadRequestError, 400, body={"code": "unsupported_parameter", "param": "reasoning.effort"}),
         openai.OpenAIError("The api_key client option must be set"),  # no OPENAI_API_KEY at all
     ],
 )

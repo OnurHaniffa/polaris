@@ -23,6 +23,9 @@ RETRYABLE = (openai.RateLimitError, openai.InternalServerError, openai.APIConnec
 
 # The key is wrong or missing, or OPENAI_MODEL names a model this key can't use. Retrying won't help.
 MISCONFIGURED_ERRORS = (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError)
+# A 400 that is about our settings, not the file: OPENAI_MODEL is misspelled (the Responses API can answer
+# 400 instead of 404), or names a model that doesn't accept our parameters (e.g. reasoning effort).
+MISCONFIGURED_CODES = {"model_not_found", "unsupported_parameter", "unsupported_value"}
 MAX_RETRIES = 4
 
 UNAVAILABLE = "The AI service is unavailable right now. Try again later or set up the course manually."
@@ -99,7 +102,13 @@ def run_syllabus_extraction(self, job_id: int) -> None:
         mark_failed(job, str(exc))
         return
     except openai.BadRequestError as exc:
-        mark_failed(job, TOO_LARGE if exc.code == "context_length_exceeded" else BAD_FILE, detail=str(exc))
+        if exc.code == "context_length_exceeded":
+            message = TOO_LARGE
+        elif exc.code in MISCONFIGURED_CODES or exc.param == "model":
+            message = MISCONFIGURED
+        else:
+            message = BAD_FILE
+        mark_failed(job, message, detail=str(exc))
         return
     except MISCONFIGURED_ERRORS as exc:
         mark_failed(job, MISCONFIGURED, detail=str(exc))
