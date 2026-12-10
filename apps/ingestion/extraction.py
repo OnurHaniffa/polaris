@@ -1,9 +1,9 @@
-"""One call to Claude that turns a syllabus into a SyllabusExtraction (spec §7.5).
+"""One call to OpenAI that turns a syllabus into a SyllabusExtraction (spec §7.5).
 
-Model from settings.ANTHROPIC_MODEL (claude-opus-5-5 by default). Thinking is always on for that
-model; effort "high" because mapping outcomes to POs is judgment, not just copying. Refusal
-fallback is on: if a safety classifier declines a syllabus by mistake, the API retries it on a
-fallback model inside the same call instead of failing."""
+Model from settings.OPENAI_MODEL (gpt-5-mini by default: cheap, and it still reasons, which matters
+because mapping outcomes to POs is judgment, not just copying). Reasoning effort "medium" keeps the
+cost down; raise it only if the PO suggestions turn out weak. Strict structured output: the model can
+only answer in the shape of SyllabusExtraction."""
 
 from __future__ import annotations
 
@@ -12,13 +12,19 @@ from decimal import Decimal
 from functools import cache
 from pathlib import Path
 
-import anthropic
+import openai
 from django.conf import settings
+from pydantic import ValidationError
 
 from .prompts import SYSTEM_PROMPT, build_instruction
 from .schemas import SyllabusExtraction
 
-FALLBACK_BETA = "server-side-fallback-2026-07-01"
+# Reasoning tokens count against this too, so it's well above the ~5k tokens a syllabus answer needs.
+# Only tokens actually used are billed.
+MAX_OUTPUT_TOKENS = 32000
+
+REFUSED = "The document could not be processed. Please set up the course manually."
+TOO_LONG = "This document is too long to read in one pass. Upload only the syllabus pages."
 
 
 class ExtractionError(Exception):
@@ -26,59 +32,61 @@ class ExtractionError(Exception):
 
 
 @cache
-def _client() -> anthropic.Anthropic:
-    # Built on first use, not at import, so tests and CI never need an API key.
+def _client() -> openai.OpenAI:
+    # Built on first use, not at import, so tests and CI never need an API key. Without a key this
+    # raises openai.OpenAIError, which the task reports as "not configured".
     # The SDK retries 429/5xx/connection errors twice itself; the Celery task retries longer outages.
-    return anthropic.Anthropic(timeout=300.0, max_retries=2)
+    return openai.OpenAI(timeout=300.0, max_retries=2)
 
 
-def _content_blocks(path: Path, media_type: str, po_list_text: str) -> list[dict]:
-    data = path.read_bytes()
+def _data_url(path: Path, media_type: str) -> str:
+    return f"data:{media_type};base64,{base64.b64encode(path.read_bytes()).decode()}"
+
+
+def _input_content(path: Path, media_type: str, po_list_text: str) -> list[dict]:
     if media_type == "application/pdf":
-        doc = {
-            "type": "document",
-            "source": {"type": "base64", "media_type": "application/pdf", "data": base64.standard_b64encode(data).decode()},
-        }
+        doc = {"type": "input_file", "filename": path.name, "file_data": _data_url(path, media_type)}
     elif media_type in {"image/png", "image/jpeg", "image/webp"}:
-        doc = {
-            "type": "image",
-            "source": {"type": "base64", "media_type": media_type, "data": base64.standard_b64encode(data).decode()},
-        }
+        doc = {"type": "input_image", "image_url": _data_url(path, media_type)}
     else:  # a DOCX, already converted to text by files.prepare_document
-        doc = {"type": "text", "text": f"<syllabus>\n{data.decode('utf-8')}\n</syllabus>"}
-    return [doc, {"type": "text", "text": build_instruction(po_list_text)}]
+        doc = {"type": "input_text", "text": f"<syllabus>\n{path.read_text(encoding='utf-8')}\n</syllabus>"}
+    return [doc, {"type": "input_text", "text": build_instruction(po_list_text)}]
 
 
 def extract_syllabus(path: Path, media_type: str, po_list_text: str):
     """Returns (SyllabusExtraction, response). Raises ExtractionError for outcomes a retry won't fix."""
-    response = _client().beta.messages.parse(
-        model=settings.ANTHROPIC_MODEL,
-        max_tokens=16000,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": _content_blocks(path, media_type, po_list_text)}],
-        output_format=SyllabusExtraction,  # the SDK turns it into output_config.format, next to effort
-        output_config={"effort": "high"},
-        betas=[FALLBACK_BETA],
-        fallbacks="default",
-    )
-    if response.stop_reason == "refusal":
-        raise ExtractionError("The document could not be processed. Please set up the course manually.")
-    if response.stop_reason == "max_tokens":
-        raise ExtractionError("This document is too long to read in one pass. Upload only the syllabus pages.")
-    return response.parsed_output, response
+    try:
+        response = _client().responses.parse(
+            model=settings.OPENAI_MODEL,
+            instructions=SYSTEM_PROMPT,
+            input=[{"role": "user", "content": _input_content(path, media_type, po_list_text)}],
+            text_format=SyllabusExtraction,
+            reasoning={"effort": "medium"},
+            max_output_tokens=MAX_OUTPUT_TOKENS,
+        )
+    except ValidationError as exc:
+        # Strict output always matches the schema, so invalid JSON means the answer was cut off.
+        raise ExtractionError(TOO_LONG) from exc
+    # Status first: a reasoning model can spend the whole budget thinking and return no text at all.
+    if response.status == "incomplete":
+        reason = getattr(response.incomplete_details, "reason", None)
+        raise ExtractionError(TOO_LONG if reason == "max_output_tokens" else REFUSED)
+    if response.output_parsed is None:  # the model refused
+        raise ExtractionError(REFUSED)
+    return response.output_parsed, response
 
 
 MILLION = Decimal(1_000_000)
-# USD per million tokens (input, output), spec §7.7. Thinking tokens are billed as output.
+# USD per million tokens (input, output), from OpenAI's pricing page on 10 Dec 2026.
+# Reasoning tokens are billed as output.
 PRICES_PER_MILLION = {
-    "claude-opus-5-5": (Decimal("4"), Decimal("20")),
-    "claude-sonnet-5-5": (Decimal("2"), Decimal("10")),
+    "gpt-5-mini": (Decimal("0.25"), Decimal("2")),
 }
 
 
 def cost_usd(model: str, input_tokens: int, output_tokens: int) -> Decimal:
-    """What one call cost. `model` is the model that actually answered (with refusal fallback on,
-    that can differ from the one we asked for). Unknown model -> 0, and the eval report shows it."""
+    """What one call cost. `model` is the model name the API reports back (a dated snapshot such as
+    gpt-5-mini-2025-08-07, so names match by prefix). Unknown model -> 0, rather than crashing."""
     for name, (per_input, per_output) in PRICES_PER_MILLION.items():
         if model.startswith(name):
             total = (per_input * input_tokens + per_output * output_tokens) / MILLION

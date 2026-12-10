@@ -1,5 +1,5 @@
-"""Recorded-style extractions for tests. Shaped like what Claude returned for the real
-CSE 311 Fall 2026 syllabus during the S5-03 spike, so tests exercise realistic data."""
+"""Recorded-style extractions for tests. Shaped like the real
+CSE 311 Fall 2026 syllabus (its LOs, assessments and weights), so tests exercise realistic data."""
 
 from apps.ingestion.schemas import (
     ExtractedAssessment,

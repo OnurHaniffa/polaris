@@ -1,5 +1,5 @@
-"""What Claude must return for a syllabus (spec §7.4). These Pydantic models are both the instruction
-to Claude (structured outputs turn them into a JSON schema) and the validator of what comes back."""
+"""What the model must return for a syllabus (spec §7.4). These Pydantic models are both the instruction
+to the model (strict structured outputs turn them into a JSON schema) and the validator of what comes back."""
 
 from typing import Literal
 

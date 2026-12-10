@@ -1,4 +1,4 @@
-"""Turn an uploaded syllabus into something Claude can read (spec §7.3).
+"""Turn an uploaded syllabus into something the model can read (spec §7.3).
 
 The file type is decided by the first bytes of the file, never by its extension: a renamed
 .exe called syllabus.pdf must be rejected, and a phone photo saved as .JPG.jpeg must work."""

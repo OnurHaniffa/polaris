@@ -1,9 +1,9 @@
-"""The words we send to Claude. Bump PROMPT_VERSION on every edit and re-run the eval (S5-05):
-a prompt change is a behaviour change."""
+"""The words we send to the model (OpenAI, see extraction.py). Bump PROMPT_VERSION on every edit or model
+change: either is a behaviour change."""
 
 from apps.catalog.selectors import active_po_set
 
-PROMPT_VERSION = "2026-12-09.1"  # date + counter; stored on every job
+PROMPT_VERSION = "2026-12-10.1"  # date + counter; stored on every job
 
 SYSTEM_PROMPT = """\
 You extract structured course information from a university course syllabus so that a

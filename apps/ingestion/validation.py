@@ -1,4 +1,4 @@
-"""Check and complete what Claude extracted, before any human sees it (spec §7.6).
+"""Check and complete what the model extracted, before any human sees it (spec §7.6).
 
 `derive_draft` is pure: an extraction and the set of valid PO numbers in, a ReviewDraft out.
 `validate_and_derive` is the thin wrapper the Celery task calls; it only looks up the PO numbers.
@@ -29,7 +29,7 @@ class Origin:
 
     DOCUMENT = "document"  # read from a table or statement in the syllabus (blue)
     DERIVED = "derived"  # link stated in the document, weight computed by the §7.6 rule (teal)
-    AI_SUGGESTED = "ai_suggested"  # proposed by Claude, not in the document (violet)
+    AI_SUGGESTED = "ai_suggested"  # proposed by the model, not in the document (violet)
     MANUAL = "manual"  # typed or changed by a human on the review screen (no colour)
 
 

@@ -3,13 +3,10 @@ from decimal import Decimal
 from apps.ingestion.extraction import cost_usd
 
 
-def test_opus_pricing():
-    assert cost_usd("claude-opus-5-5", 1_000_000, 0) == Decimal("4.0000")
-    assert cost_usd("claude-opus-5-5", 15_000, 8_000) == Decimal("0.2200")  # a typical syllabus
-
-
-def test_sonnet_pricing_for_the_cheaper_fallback_plan():
-    assert cost_usd("claude-sonnet-5-5", 15_000, 8_000) == Decimal("0.1100")
+def test_gpt_5_mini_pricing():
+    # Dated snapshot names (what the API reports back) match by prefix.
+    assert cost_usd("gpt-5-mini-2025-08-07", 1_000_000, 1_000_000) == Decimal("2.2500")
+    assert cost_usd("gpt-5-mini", 15_000, 8_000) == Decimal("0.0198")  # a typical syllabus
 
 
 def test_unknown_model_costs_zero_rather_than_crashing():

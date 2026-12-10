@@ -92,7 +92,7 @@ CACHES = {
 CELERY_BROKER_URL = env("REDIS_URL")
 CELERY_TASK_ACKS_LATE = True  # a crashed worker's task is redelivered
 CELERY_TASK_TIME_LIMIT = 15 * 60
-CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # one task at a time: a 60 s Claude call must not hold a second job behind it
+CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # one task at a time: a 60 s model call must not hold a second job behind it
 CELERY_TASK_REJECT_ON_WORKER_LOST = True  # with ACKS_LATE: a killed worker's task goes back to the queue
 CELERY_TASK_IGNORE_RESULT = True  # no result backend; job state lives in our own tables
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True  # the worker waits for Redis instead of crashing at boot
@@ -114,5 +114,5 @@ STORAGES = {
 }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 
-ANTHROPIC_MODEL = env("ANTHROPIC_MODEL", default="claude-opus-5-5")
-# ANTHROPIC_API_KEY is read by the SDK directly from the environment
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5-mini")
+# OPENAI_API_KEY is read by the OpenAI SDK directly from the environment
