@@ -114,5 +114,5 @@ STORAGES = {
 }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 
-ANTHROPIC_MODEL = env("ANTHROPIC_MODEL", default="claude-opus-5-5")
-# ANTHROPIC_API_KEY is read by the SDK directly from the environment
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5-mini")
+# OPENAI_API_KEY is read by the OpenAI SDK directly from the environment
