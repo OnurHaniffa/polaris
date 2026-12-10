@@ -66,7 +66,7 @@ Read Part 0 every time you sit down to work. Read Parts 1–3 once, carefully, b
 | Sprint 4 | ✅ S4-01 diagrams, S4-02 / S5-01 joint checkpoint (12 Nov) |
 | Sprints 5–7 | ⏸ paused for midterms, nothing merged 12 Nov – 8 Dec |
 | Sprint 8 | 🔄 9 Dec, PRs #21–#30, 31 points: S4-03 bulk grade upload; S5-02 Celery worker; S5-03 Claude extraction; S5-04 validation; S6-01 syllabus upload and status page; S6-02 review screen; S6-03 apply. 1,510 tests |
-| AI syllabus reader | 🔄 moved to OpenAI (`gpt-5-mini`) on 10 Dec because the team has an OpenAI key and no Anthropic key. Works end to end against a fake model in tests; first real read in progress. Railway still needs `OPENAI_API_KEY` |
+| AI syllabus reader | 🔄 moved to OpenAI (`gpt-5-mini`) on 10 Dec because the team has an OpenAI key and no Anthropic key. First real read on 10 Dec: CSE 311 syllabus read correctly in 32 s for $0.007 (`docs/spikes/2026-12-10-openai-syllabus-read.md`). Railway still needs `OPENAI_API_KEY` |
 
 **Blockers:** Production deploy of the Sprint 8 work, with `OPENAI_API_KEY` set on Railway (Onur).
 
