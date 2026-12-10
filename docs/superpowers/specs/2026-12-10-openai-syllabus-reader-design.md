@@ -73,10 +73,13 @@ The checkpoint deck and report (12 Nov) say Claude. They stay as they are: they 
 
 ## My calls (Onur can override)
 
-- **Model:** GPT-6.2 Sol, which OpenAI describes as its balance of quality and cost. It can be changed with
-  `OPENAI_MODEL`, no code change. If one read costs too much for the $10 credit, try GPT-6 Luna (cheaper)
-  and check the quality holds.
-- **Reasoning effort:** "high", same reasoning as before: matching outcomes to POs is judgment, not copying.
+- **Model (Onur, 10 Dec: "go for the older cheaper models"):** `gpt-5-mini`, $0.25 in / $2 out per million
+  tokens. It's an older model, but it still reasons, reads PDFs and images, and supports strict structured
+  output. A syllabus read should cost a few cents. If the real read is poor, the fallback is a
+  bigger model through `OPENAI_MODEL`, no code change. `gpt-4o-mini` (what Ivory AI uses) is cheaper still
+  but doesn't reason, and matching outcomes to POs is judgment.
+- **Reasoning effort:** "medium" (OpenAI's default), to keep the cost down; raise it only if the real read
+  shows weak PO suggestions.
 - **Prices** in the cost table are taken from OpenAI's pricing page on the day of building, not from memory.
 
 ## Left to the builder
