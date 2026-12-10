@@ -13,7 +13,7 @@ You need [uv](https://docs.astral.sh/uv/) and Docker.
 ```bash
 git clone https://github.com/OnurHaniffa/polaris.git && cd polaris
 uv sync                                   # installs Python 3.13 if needed + all packages
-cp .env.example .env                      # then ask the team for the shared dev ANTHROPIC_API_KEY (Sprint 5+)
+cp .env.example .env                      # OPENAI_API_KEY only for real syllabus reads; tests never need it
 docker compose up -d                      # Postgres + Redis
 uv run python manage.py migrate
 uv run python manage.py createsuperuser

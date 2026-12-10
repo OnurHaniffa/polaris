@@ -1,6 +1,7 @@
 """The OpenAI call itself, with a fake client: what we send, and how each kind of answer is handled."""
 
 import base64
+import os
 from types import SimpleNamespace
 
 import pytest
@@ -136,3 +137,9 @@ def test_answer_cut_off_mid_json_raises_too_long(tmp_path, fake_openai):
     pdf.write_bytes(b"%PDF")
     with pytest.raises(ExtractionError, match=TOO_LONG):
         extract_syllabus(pdf, "application/pdf", PO_LIST)
+
+
+def test_tests_never_carry_a_real_key():
+    # pytest-env sets this before Django reads .env (which only fills unset variables), so a test that
+    # forgets to fake the client fails with an authentication error instead of spending money.
+    assert os.environ.get("OPENAI_API_KEY") == "test-invalid"

@@ -48,6 +48,8 @@ select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "SIM"]
 
 [tool.pytest.ini_options]
 DJANGO_SETTINGS_MODULE = "config.settings.test"
+# Tests must never reach the real OpenAI API, even with a real key in .env (spec §15.13)
+env = ["OPENAI_API_KEY=test-invalid"]
 python_files = ["test_*.py"]
 addopts = "-ra --strict-markers"
 filterwarnings = [

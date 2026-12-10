@@ -102,7 +102,7 @@ def _review_context(job, offering, perms_for, form):
 @require_http_methods(["GET", "POST"])
 @require_job_access
 def review(request, *, job, offering, perms_for, **_):
-    """Everything Claude found, editable. Save draft stores the edits on the job; nothing touches
+    """Everything the model found, editable. Save draft stores the edits on the job; nothing touches
     the course until Apply."""
     if job.status != IngestionJob.Status.READY:
         return redirect("ingestion:job", job_id=job.pk)

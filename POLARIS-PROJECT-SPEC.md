@@ -66,9 +66,9 @@ Read Part 0 every time you sit down to work. Read Parts 1–3 once, carefully, b
 | Sprint 4 | ✅ S4-01 diagrams, S4-02 / S5-01 joint checkpoint (12 Nov) |
 | Sprints 5–7 | ⏸ paused for midterms, nothing merged 12 Nov – 8 Dec |
 | Sprint 8 | 🔄 9 Dec, PRs #21–#30, 31 points: S4-03 bulk grade upload; S5-02 Celery worker; S5-03 Claude extraction; S5-04 validation; S6-01 syllabus upload and status page; S6-02 review screen; S6-03 apply. 1,510 tests |
-| AI syllabus reader | ⚠️ works end to end against a fake Claude in tests; **never run against the real API** (no `ANTHROPIC_API_KEY` yet, locally or on Railway) |
+| AI syllabus reader | 🔄 moved to OpenAI (`gpt-5-mini`) on 10 Dec because the team has an OpenAI key and no Anthropic key. Works end to end against a fake model in tests; first real read in progress. Railway still needs `OPENAI_API_KEY` |
 
-**Blockers:** Anthropic API key (Onur). Production deploy of the Sprint 8 work (Onur).
+**Blockers:** Production deploy of the Sprint 8 work, with `OPENAI_API_KEY` set on Railway (Onur).
 
 ## 0.1a Where to pick up
 
@@ -86,7 +86,7 @@ uv run pytest -q              # about 1,500 tests, all should pass
 ```
 
 Leave `CELERY_EAGER=True` in your `.env` (see `.env.example`): background jobs then run inside `runserver`, so you
-don't need a separate worker. You don't need an `ANTHROPIC_API_KEY` either: every test uses a fake Claude. Without a
+don't need a separate worker. You don't need an `OPENAI_API_KEY` either: every test uses a fake model. Without a
 key, a syllabus upload ends with "Syllabus reading isn't configured on this server", which is expected.
 
 **How every change lands (since 9 Dec):** branch off `develop` → commit → push → open a pull request into `develop` →
@@ -861,8 +861,8 @@ Upload file → parse (no DB writes) → match columns to assessments and rows t
 | `CSRF_TRUSTED_ORIGINS` | `https://polaris.example.com` | Needed behind HTTPS proxy |
 | `DATABASE_URL` | `postgres://polaris:pw@db:5432/polaris` | |
 | `REDIS_URL` | `redis://redis:6379/0` | Cache + Celery broker |
-| `ANTHROPIC_API_KEY` | `sk-ant-…` | Claude. **Never committed. Never in client-side code** |
-| `ANTHROPIC_MODEL` | `claude-opus-5-5` | Overridable without a code change |
+| `OPENAI_API_KEY` | `sk-…` | Syllabus reader (OpenAI since 10 Dec). **Never committed. Never in client-side code** |
+| `OPENAI_MODEL` | `gpt-5-mini` | Overridable without a code change |
 | `EMAIL_URL` | `smtp+tls://user:pw@smtp.provider.com:587` | Prod email. Dev uses the console backend |
 | `DEFAULT_FROM_EMAIL` | `POlaris <noreply@…>` | |
 | `SITE_URL` | `https://polaris-cse.duckdns.org` | Absolute links in emails sent outside a request (set-password, reminders) |
@@ -2198,9 +2198,11 @@ Stretch features. Pulled only with spare velocity, most likely after the course 
 
 The flagship feature. Owner: Person A (extraction service, schemas, eval), Person B (wizard screens). Built in Sprints 5–6.
 
+> **10 Dec 2026: the reader now uses OpenAI (`gpt-5-mini`), not Claude.** The team had no Anthropic API key but did have an OpenAI key, so we switched provider permanently rather than leave the feature untested before the demo. Only the call (`extraction.py`) and its error handling (`tasks.py`) changed; the schema, validation, review screen and apply are the same. Design: `docs/superpowers/specs/2026-12-10-openai-syllabus-reader-design.md`. The Claude version is in git history (PRs #25–#27). Where this Part still says Claude, read "the model".
+
 ## 7.1 What it does
 
-An instructor uploads a syllabus (PDF, Word, or phone photo). Claude reads it and returns structured data: course info, learning outcomes, assessments with weights, which assessments measure which LOs, any PO mapping the document contains, and suggested LO→PO weights where it contains none. Our code validates the result, the instructor reviews and edits it, and only then is anything saved.
+An instructor uploads a syllabus (PDF, Word, or phone photo). The model reads it and returns structured data: course info, learning outcomes, assessments with weights, which assessments measure which LOs, any PO mapping the document contains, and suggested LO→PO weights where it contains none. Our code validates the result, the instructor reviews and edits it, and only then is anything saved.
 
 **Design principle: the AI proposes, a human disposes.** Nothing the model returns is ever written to the course without an explicit Apply click on a screen that shows every value and where it came from.
 
@@ -2291,59 +2293,11 @@ class SyllabusExtraction(Strict):
 
 Numeric ranges (1–5, 1–11, 0–100) are deliberately **not** in the schema: structured outputs don't support `minimum`/`maximum`, so we check them in step 4 instead.
 
-## 7.5 Calling Claude
+## 7.5 Calling the model (OpenAI)
 
-`apps/ingestion/extraction.py`. Model `claude-opus-5-5` (configurable via `ANTHROPIC_MODEL`), adaptive thinking (always on for this model), effort `high` because mapping outcomes to POs is judgment, not just copying. **Refusal fallback is on** (`fallbacks: "default"`): if a safety classifier declines a request by mistake, the API retries it on a fallback model inside the same call instead of failing.
+`apps/ingestion/extraction.py`. Model `gpt-5-mini` (configurable via `OPENAI_MODEL`), OpenAI Responses API with strict structured output, reasoning effort `medium`: cheap, but it still reasons, and mapping outcomes to POs is judgment, not just copying. PDFs are sent as `input_file`, photos as `input_image`, Word files as text.
 
-```python
-import base64
-from pathlib import Path
-
-import anthropic
-from django.conf import settings
-
-from .schemas import SyllabusExtraction
-from .prompts import SYSTEM_PROMPT, build_instruction
-
-_client = anthropic.Anthropic(timeout=300.0, max_retries=2)   # SDK retries 429/5xx/connection errors
-
-
-class ExtractionError(Exception):
-    """Non-retryable: shown to the instructor as a friendly message."""
-
-
-def _content_blocks(path: Path, media_type: str, po_list_text: str) -> list[dict]:
-    data = path.read_bytes()
-    if media_type == "application/pdf":
-        doc = {"type": "document",
-               "source": {"type": "base64", "media_type": "application/pdf",
-                          "data": base64.standard_b64encode(data).decode()}}
-    elif media_type in {"image/png", "image/jpeg", "image/webp"}:
-        doc = {"type": "image",
-               "source": {"type": "base64", "media_type": media_type,
-                          "data": base64.standard_b64encode(data).decode()}}
-    else:  # DOCX already converted to text by the caller
-        doc = {"type": "text", "text": f"<syllabus>\n{data.decode('utf-8')}\n</syllabus>"}
-    return [doc, {"type": "text", "text": build_instruction(po_list_text)}]
-
-
-def extract_syllabus(path: Path, media_type: str, po_list_text: str):
-    response = _client.beta.messages.parse(
-        model=settings.ANTHROPIC_MODEL,
-        max_tokens=16000,
-        system=SYSTEM_PROMPT,
-        messages=[{"role": "user", "content": _content_blocks(path, media_type, po_list_text)}],
-        output_format=SyllabusExtraction,
-        output_config={"effort": "high"},
-        betas=["server-side-fallback-2026-07-01"],
-        extra_body={"fallbacks": "default"},
-    )
-    if response.stop_reason == "refusal":
-        raise ExtractionError("The document could not be processed. Please set up the course manually.")
-    if response.stop_reason == "max_tokens":
-        raise ExtractionError("This document is too long to read in one pass. Upload only the syllabus pages.")
-    return response.parsed_output, response
-```
+The code is `apps/ingestion/extraction.py`: one `client.responses.parse(...)` call with `text_format=SyllabusExtraction`, then checks for an incomplete answer (cut off → "too long"; content filter → refusal) and for a refusal (`output_parsed is None`). An answer cut off mid-JSON surfaces as a Pydantic `ValidationError` from the SDK and is treated as "too long".
 
 The caller (the Celery task) stores `response.usage.input_tokens`, `response.usage.output_tokens`, `response.model` and `response._request_id` on the job.
 
@@ -2426,6 +2380,8 @@ Pure functions in `apps/ingestion/validation.py`, fully unit-tested with recorde
 
 ## 7.7 Cost
 
+*Since 10 Dec: `gpt-5-mini` costs $0.25 per million input tokens and $2 per million output tokens (reasoning is billed as output), so a syllabus costs about 1–3 cents, roughly a tenth of the Claude estimate below. The table is kept for the record.*
+
 Pricing for `claude-opus-5-5`: $4 per million input tokens, $20 per million output tokens (thinking is billed as output).
 
 | Item | Estimate |
@@ -2437,7 +2393,7 @@ Pricing for `claude-opus-5-5`: $4 per million input tokens, $20 per million outp
 
 These are estimates; the job table records real token counts, so we'll know the true cost after the first week. Put a **monthly spend limit** on the Anthropic Console workspace (e.g. $50) so a bug can't burn money. The key belongs to the team account, stored only in GitHub secrets and the server's `.env`.
 
-If cost becomes a problem: switch `ANTHROPIC_MODEL` to `claude-sonnet-5-5` ($2 / $10) and re-run the eval to check accuracy holds. One env var, no code change.
+If cost or quality becomes a problem: change `OPENAI_MODEL` (one env var, no code change) and add its prices to `PRICES_PER_MILLION` in `extraction.py`.
 
 ## 7.8 Privacy and safety
 
@@ -3787,8 +3743,8 @@ STORAGES = {
 }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 
-ANTHROPIC_MODEL = env("ANTHROPIC_MODEL", default="claude-opus-5-5")
-# ANTHROPIC_API_KEY is read by the SDK directly from the environment
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5-mini")
+# OPENAI_API_KEY is read by the OpenAI SDK directly from the environment
 ```
 
 ### `config/settings/dev.py`, `test.py`, `prod.py`
@@ -3911,8 +3867,8 @@ SECRET_KEY=dev-only-change-me
 DEBUG=True
 DATABASE_URL=postgres://polaris:polaris@localhost:5432/polaris
 REDIS_URL=redis://localhost:6379/0
-ANTHROPIC_API_KEY=
-ANTHROPIC_MODEL=claude-opus-5-5
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-5-mini
 CELERY_EAGER=True
 SITE_URL=http://localhost:8000
 USE_SCORE_SNAPSHOTS=False
@@ -3988,7 +3944,7 @@ def healthz(request):
 ```bash
 git clone https://github.com/OnurHaniffa/polaris.git && cd polaris
 uv sync                                   # installs Python 3.13 if needed + all packages
-cp .env.example .env                      # then ask the team for the shared dev ANTHROPIC_API_KEY (Sprint 5+)
+cp .env.example .env                      # OPENAI_API_KEY only for real syllabus reads; tests never need it
 docker compose up -d                      # Postgres + Redis
 uv run python manage.py migrate
 uv run python manage.py seed_demo         # demo program, courses, students, grades (Sprint 1+)
@@ -4115,7 +4071,7 @@ The server `.env` also sets `COMPOSE_PROJECT_NAME=polaris-staging` (or `-product
 2. `ssh root@<ip>`, then: create a user `deploy`, add it to the `docker` group, disable password SSH login, enable the firewall (`ufw allow 22,80,443/tcp && ufw enable`).
 3. Install Docker Engine with the official instructions for Ubuntu (docs.docker.com → Install → Ubuntu).
 4. `docker network create edge`, then create `/srv/edge/` with a compose file running `caddy:2` on ports 80/443, joined to `edge`, mounting the Caddyfile from §9.10 and a volume for certificates. `docker compose up -d`.
-5. Create `/srv/polaris/staging/` and `/srv/polaris/production/`, each with `compose.prod.yml` and a real `.env` (strong random `SECRET_KEY`, `POSTGRES_PASSWORD`, `ANTHROPIC_API_KEY`, hosts).
+5. Create `/srv/polaris/staging/` and `/srv/polaris/production/`, each with `compose.prod.yml` and a real `.env` (strong random `SECRET_KEY`, `POSTGRES_PASSWORD`, `OPENAI_API_KEY`, hosts).
 6. Generate a deploy SSH key pair; add the public key to `deploy`'s `authorized_keys`; put the private key in the GitHub environments as `SSH_KEY`.
 7. Push to `develop`; watch CD deploy staging (it copies `compose.prod.yml` to the server on every deploy, so the server copy never drifts). Then `docker compose -f compose.prod.yml exec web python manage.py seed_demo --allow-production` (staging runs with `DEBUG=False`, so the flag is required).
 8. **Backups** (production): a cron job as `deploy` at 03:00:
@@ -4713,12 +4669,12 @@ Each entry has three parts: the symptom you'll see, the cause, and the fix. When
 - **The deploy job can't SSH in**: the key secret has Windows line endings or is missing its trailing newline. Paste it again from `cat ~/.ssh/polaris_deploy`.
 - **Staging shows old code after a green deploy**: the server pulled `:latest` from cache. We deploy by commit SHA tag (`IMAGE_TAG`), so check `.env` on the server has the new tag, and `docker compose ps` shows the new image.
 
-## 15.13 The Claude API
+## 15.13 The model API (OpenAI since 10 Dec)
 
-- **Tests must never call the real API.** A missing mock costs money and makes CI flaky. `conftest.py` sets `ANTHROPIC_API_KEY=test-invalid`, so an unmocked call fails fast with an authentication error.
+- **Tests must never call the real API.** A missing mock costs money and makes CI flaky. `pyproject.toml` (pytest-env) sets `OPENAI_API_KEY=test-invalid`, so an unmocked call fails fast with an authentication error even when `.env` holds a real key.
 - **Images over the size limit.** Phone photos can be 8–12 MB. Downscale to ≤ 1568 px on the long side with Pillow before sending. That's cheaper and just as readable.
 - **Scanned PDFs** (photos of pages inside a PDF) work, but cost more tokens and are less accurate. The eval set (§7.9) should include one.
-- **`stop_reason == "max_tokens"`**: a 40-page "course handbook" instead of a syllabus. Tell the user to upload only the syllabus pages; don't just raise `max_tokens`.
+- **Answer cut off** (`status == "incomplete"`, reason `max_output_tokens`): a 40-page "course handbook" instead of a syllabus. Tell the user to upload only the syllabus pages; don't just raise `max_output_tokens`.
 - **Prompt changes are behaviour changes.** Bump `PROMPT_VERSION` and re-run the eval script before merging. Record the before/after scores in the PR.
 - **Cost surprises**: each run is about $0.15–0.35. The eval script runs 5 syllabi, about $1–2. Don't put it in a loop or in CI.
 
