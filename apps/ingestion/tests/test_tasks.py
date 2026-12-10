@@ -1,8 +1,8 @@
 from decimal import Decimal
 from types import SimpleNamespace
 
-import anthropic
-import httpx2  # the HTTP library the Anthropic SDK 1.x is built on
+import httpx2  # the HTTP library the OpenAI SDK is built on
+import openai
 import pytest
 from celery.exceptions import Retry
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -41,15 +41,18 @@ def job(db, settings, tmp_path):
     )
 
 
-def fake_response(model="claude-opus-5-5"):
+def fake_response(model="gpt-5-mini-2025-08-07"):
     return SimpleNamespace(
         model=model, _request_id="req_011CTest", usage=SimpleNamespace(input_tokens=12_000, output_tokens=6_000)
     )
 
 
-def api_error(cls, status):
-    request = httpx2.Request("POST", "https://api.anthropic.com/v1/messages")
-    return cls("boom", response=httpx2.Response(status, request=request), body=None)
+REQUEST = httpx2.Request("POST", "https://api.openai.com/v1/responses")
+
+
+def api_error(cls, status, body=None):
+    # body is the inner {"code": ..., "message": ...}: the SDK unwraps {"error": {...}} before raising.
+    return cls("boom", response=httpx2.Response(status, request=REQUEST), body=body)
 
 
 def run(job, **kwargs):
@@ -71,8 +74,8 @@ def test_success_stores_draft_usage_and_cost(job, monkeypatch):
     assert seen["media_type"] == "application/pdf"
     assert seen["po_list"].splitlines()[10] == "PO 11: Official wording of PO 11."
     assert (job.input_tokens, job.output_tokens) == (12_000, 6_000)
-    assert job.cost_usd == Decimal("0.1680")  # 12k × $4/M + 6k × $20/M
-    assert job.request_id == "req_011CTest" and job.model == "claude-opus-5-5"
+    assert job.cost_usd == Decimal("0.0150")  # 12k × $0.25/M + 6k × $2/M
+    assert job.request_id == "req_011CTest" and job.model == "gpt-5-mini-2025-08-07"
     assert job.result["prompt_version"] == tasks.PROMPT_VERSION
     assert len(job.result["draft"]["los"]) == 4
     assert job.warnings == []
@@ -98,7 +101,7 @@ def test_not_a_syllabus_fails_but_usage_is_kept(job, monkeypatch):
 
 def test_rate_limit_schedules_a_retry(job, monkeypatch):
     def limited(*args):
-        raise api_error(anthropic.RateLimitError, 429)
+        raise api_error(openai.RateLimitError, 429)
 
     monkeypatch.setattr(tasks, "extract_syllabus", limited)
     with pytest.raises(Retry):  # eager mode raises the retry instead of sleeping
@@ -110,9 +113,10 @@ def test_rate_limit_schedules_a_retry(job, monkeypatch):
 @pytest.mark.parametrize(
     "error",
     [
-        api_error(anthropic.OverloadedError, 529),
-        api_error(anthropic.InternalServerError, 500),
-        anthropic.APIConnectionError(request=httpx2.Request("POST", "https://api.anthropic.com/v1/messages")),
+        api_error(openai.InternalServerError, 500),
+        api_error(openai.InternalServerError, 503),
+        openai.APIConnectionError(request=REQUEST),
+        openai.APITimeoutError(request=REQUEST),
     ],
 )
 def test_last_retry_fails_with_a_friendly_message(job, monkeypatch, error):
@@ -129,16 +133,49 @@ def test_bad_request_is_not_retried(job, monkeypatch):
 
     def bad(*args):
         calls.append(1)
-        raise api_error(anthropic.BadRequestError, 400)
+        raise api_error(openai.BadRequestError, 400)
 
     monkeypatch.setattr(tasks, "extract_syllabus", bad)
     job = run(job)
     assert (job.status, job.error, len(calls)) == (IngestionJob.Status.FAILED, tasks.BAD_FILE, 1)
 
 
-def test_unsupported_file_never_calls_claude(job, monkeypatch):
+def test_context_too_long_fails_as_too_large(job, monkeypatch):
+    calls = []
+
+    def too_long(*args):
+        calls.append(1)
+        raise api_error(openai.BadRequestError, 400, body={"code": "context_length_exceeded", "message": "too long"})
+
+    monkeypatch.setattr(tasks, "extract_syllabus", too_long)
+    job = run(job)
+    assert (job.status, job.error, len(calls)) == (IngestionJob.Status.FAILED, tasks.TOO_LARGE, 1)
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        api_error(openai.AuthenticationError, 401),
+        api_error(openai.PermissionDeniedError, 403),
+        api_error(openai.NotFoundError, 404),  # OPENAI_MODEL names a model this key can't use
+        openai.OpenAIError("The api_key client option must be set"),  # no OPENAI_API_KEY at all
+    ],
+)
+def test_configuration_problems_fail_as_misconfigured(job, monkeypatch, error):
+    calls = []
+
+    def misconfigured(*args):
+        calls.append(1)
+        raise error
+
+    monkeypatch.setattr(tasks, "extract_syllabus", misconfigured)
+    job = run(job)
+    assert (job.status, job.error, len(calls)) == (IngestionJob.Status.FAILED, tasks.MISCONFIGURED, 1)
+
+
+def test_unsupported_file_never_calls_the_model(job, monkeypatch):
     job.file.save("photo.heic", SimpleUploadedFile("photo.heic", b"\x00\x00\x00\x18ftypheic"), save=True)
-    monkeypatch.setattr(tasks, "extract_syllabus", lambda *a: pytest.fail("Claude must not be called"))
+    monkeypatch.setattr(tasks, "extract_syllabus", lambda *a: pytest.fail("the model must not be called"))
     job = run(job)
     assert job.status == IngestionJob.Status.FAILED and "PDF, Word" in job.error
 

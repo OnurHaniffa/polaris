@@ -5,7 +5,7 @@ import logging
 import tempfile
 from pathlib import Path
 
-import anthropic
+import openai
 from celery import shared_task
 from django.utils import timezone
 
@@ -17,15 +17,12 @@ from .validation import validate_and_derive
 
 log = logging.getLogger(__name__)
 
-# Worth waiting for: rate limits, server errors, overload, network trouble. (APITimeoutError is a
+# Worth waiting for: rate limits, server errors (any 5xx), network trouble. (APITimeoutError is a
 # subclass of APIConnectionError, so it's included.) Everything else is final on the first try.
-RETRYABLE = (
-    anthropic.RateLimitError,
-    anthropic.InternalServerError,
-    anthropic.OverloadedError,
-    anthropic.ServiceUnavailableError,
-    anthropic.APIConnectionError,
-)
+RETRYABLE = (openai.RateLimitError, openai.InternalServerError, openai.APIConnectionError)
+
+# The key is wrong or missing, or OPENAI_MODEL names a model this key can't use. Retrying won't help.
+MISCONFIGURED_ERRORS = (openai.AuthenticationError, openai.PermissionDeniedError, openai.NotFoundError)
 MAX_RETRIES = 4
 
 UNAVAILABLE = "The AI service is unavailable right now. Try again later or set up the course manually."
@@ -44,7 +41,7 @@ def backoff_seconds(retries: int) -> int:
 
 def _update_if_active(job: IngestionJob, **fields) -> bool:
     """Write only if the job is still pending/processing. If the instructor pressed Discard while
-    Claude was reading, the late result must not resurrect the job. Returns True if written."""
+    the model was reading, the late result must not resurrect the job. Returns True if written."""
     fields["updated_at"] = timezone.now()
     written = IngestionJob.objects.filter(pk=job.pk, status__in=ACTIVE).update(**fields)
     return bool(written)
@@ -101,13 +98,10 @@ def run_syllabus_extraction(self, job_id: int) -> None:
     except (ExtractionError, UnsupportedFile) as exc:
         mark_failed(job, str(exc))
         return
-    except anthropic.RequestTooLargeError as exc:
-        mark_failed(job, TOO_LARGE, detail=str(exc))
+    except openai.BadRequestError as exc:
+        mark_failed(job, TOO_LARGE if exc.code == "context_length_exceeded" else BAD_FILE, detail=str(exc))
         return
-    except anthropic.BadRequestError as exc:
-        mark_failed(job, BAD_FILE, detail=str(exc))
-        return
-    except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as exc:
+    except MISCONFIGURED_ERRORS as exc:
         mark_failed(job, MISCONFIGURED, detail=str(exc))
         return
     except RETRYABLE as exc:
@@ -118,6 +112,12 @@ def run_syllabus_extraction(self, job_id: int) -> None:
             "Ingestion job %s: %r, retry %s in %ss", job.pk, exc, self.request.retries + 1, backoff_seconds(self.request.retries)
         )
         raise self.retry(exc=exc, countdown=backoff_seconds(self.request.retries)) from exc
+    except openai.OpenAIError as exc:
+        if isinstance(exc, openai.APIError):  # an API answer we don't expect (409, 422…): a real bug
+            mark_failed(job, UNEXPECTED, detail=repr(exc))
+            raise
+        mark_failed(job, MISCONFIGURED, detail=str(exc))  # raised before any request: no OPENAI_API_KEY
+        return
     except Exception as exc:
         mark_failed(job, UNEXPECTED, detail=repr(exc))
         raise  # still logged by Celery (and Sentry, T2.10)
