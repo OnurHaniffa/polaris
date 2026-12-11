@@ -12,7 +12,7 @@ pids=()
 gunicorn config.wsgi --bind "0.0.0.0:${PORT:-8000}" --workers 2 --access-logfile - &
 pids+=($!)
 if [ "${RUN_WORKER:-1}" = "1" ]; then
-  # One task at a time: a syllabus read is one long Claude call, and memory is small.
+  # One task at a time: a syllabus read is one long model call, and memory is small.
   celery -A config worker --loglevel info --concurrency 1 &
   pids+=($!)
 fi

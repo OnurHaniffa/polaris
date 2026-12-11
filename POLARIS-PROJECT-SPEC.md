@@ -80,7 +80,7 @@ not during freeze week. Final demo and printed reports: Tue 29 – Wed 30 Dec.*
 
 ```bash
 git checkout develop && git pull
-uv sync                       # Sprint 8 added openpyxl and anthropic
+uv sync                       # Sprint 8 added openpyxl and openai
 uv run python manage.py migrate
 uv run pytest -q              # about 1,500 tests, all should pass
 ```
@@ -103,7 +103,7 @@ date, run `gh pr update-branch <number>` (or press "Update branch") and wait for
 | Zeynep | S8-02 (cut down) score materialized view | 2 | One PostgreSQL materialized view of PO scores for the department page, a `refresh_scores` command, and `EXPLAIN ANALYZE` before and after. This is what CSE 321 report Section 4 asks about ("materialized views or cubes") | `docs/build/sprint-08-10.md`, "S8-02" (skip the precomputed tables, keep the view) |
 | Zeynep | S9-02 CSE 321 final report draft | 3 | Sections 1–6, see [§13.5](#135-final-cse-321-report-where-each-section-comes-from). Start from the checkpoint report (`docs/checkpoint/`) and `docs/reports/cse321-notes.md`. Section 3 (data model) and Section 4 (indexes, views, fault tolerance) are yours | §13.5 |
 | Onur | S9-01 CSE 311 final report draft | 3 | Sections 1–6, see [§13.4](#134-final-cse-311-report-where-each-section-comes-from). Section 2 starts from `docs/process/velocity.md` | §13.4 |
-| Onur | Process evidence | — | First real release (`release/v0.8.0` → `main`, tag) for report Section 4; GitHub Project board for Section 1; CD workflow to Railway for Section 5; Anthropic key and production deploy | §9 |
+| Onur | Process evidence | — | First real release (`release/v0.8.0` → `main`, tag) for report Section 4; GitHub Project board for Section 1; CD workflow to Railway for Section 5; `OPENAI_API_KEY` on Railway and production deploy | §9 |
 
 **Cut on 9 Dec** (stay on the backlog as "after the course", don't start them): S5-05, S6-04, S6-05, S7-01, S7-02,
 S7-03, S7-05, S7-06, S7-07, S4-05, and all Tier 2 except the cut-down S8-02. The demo script in
@@ -2301,7 +2301,7 @@ The code is `apps/ingestion/extraction.py`: one `client.responses.parse(...)` ca
 
 The caller (the Celery task) stores `response.usage.input_tokens`, `response.usage.output_tokens`, `response.model` and `response._request_id` on the job.
 
-> **Sprint 5 spike, first hour:** run this against one real syllabus from a Django shell before building anything around it. Confirm (1) the helper accepts `output_config={"effort": ...}` together with `output_format=…` (if it raises, drop the effort line; the model then uses its default effort), (2) the fallback parameter is accepted on the account's API key, (3) `parsed_output` validates. Record what you found in the PR description.
+> **Spike done (10 Dec):** the first real read is recorded in `docs/spikes/2026-12-10-openai-syllabus-read.md`.
 
 **Celery task and retries** (`apps/ingestion/tasks.py`):
 
@@ -2391,7 +2391,7 @@ Pricing for `claude-opus-5-5`: $4 per million input tokens, $20 per million outp
 | **Per syllabus** | **≈ $0.15–0.35, typically $0.20–0.30** |
 | Development + eval runs + demo (≈ 150 calls) | ≈ $30–45 for the semester |
 
-These are estimates; the job table records real token counts, so we'll know the true cost after the first week. Put a **monthly spend limit** on the Anthropic Console workspace (e.g. $50) so a bug can't burn money. The key belongs to the team account, stored only in GitHub secrets and the server's `.env`.
+These are estimates; the job table records real token counts, so we'll know the true cost after the first week. Use a **separate OpenAI project key with its own monthly budget** (OpenAI dashboard → Projects → Limits, e.g. $5) so a bug can't burn money or eat another project's credit. The key is stored only in the server's `.env` / Railway variables, never in the repo.
 
 If cost or quality becomes a problem: change `OPENAI_MODEL` (one env var, no code change) and add its prices to `PRICES_PER_MILLION` in `extraction.py`.
 
@@ -4654,7 +4654,7 @@ Each entry has three parts: the symptom you'll see, the cause, and the fix. When
 - **The squash message is what the history shows.** GitHub pre-fills it with every WIP commit. Edit it into one clean line plus a short body before clicking "Confirm squash and merge".
 - **After a squash merge, delete your branch**, and don't keep working on it. Its commits are "different" from the squashed one, so the next PR shows old changes again. Start a fresh branch from `develop`.
 - **`main` merges are merge commits, not squashes** (release PRs `develop → main`). Squashing a release would make `main` and `develop` diverge permanently.
-- **Never commit `.env`, real student data or API keys.** If a key leaks, revoke it in the Anthropic Console **first**, then clean the history. GitHub's secret scanning may email you. Take it seriously.
+- **Never commit `.env`, real student data or API keys.** If a key leaks, revoke it in the OpenAI dashboard **first**, then clean the history. GitHub's secret scanning may email you. Take it seriously.
 - **Keep PRs small** (< 400 changed lines excluding migrations and lock files). A 1,500-line PR doesn't get a real review.
 - **Large files**: syllabi PDFs in `seed/syllabi/` are fine (< 1 MB each). Never commit `media/`, database dumps or videos; use the demo-assets Drive folder.
 - **`uv.lock` conflicts**: don't hand-merge. Take `develop`'s version (`git checkout --theirs uv.lock` during a rebase), then re-run your `uv add …`, and commit.
@@ -4672,11 +4672,11 @@ Each entry has three parts: the symptom you'll see, the cause, and the fix. When
 ## 15.13 The model API (OpenAI since 10 Dec)
 
 - **Tests must never call the real API.** A missing mock costs money and makes CI flaky. `pyproject.toml` (pytest-env) sets `OPENAI_API_KEY=test-invalid`, so an unmocked call fails fast with an authentication error even when `.env` holds a real key.
-- **Images over the size limit.** Phone photos can be 8–12 MB. Downscale to ≤ 1568 px on the long side with Pillow before sending. That's cheaper and just as readable.
+- **Images over the size limit.** Phone photos can be 8–12 MB. `files.py` downscales them with Pillow (`MAX_IMAGE_SIDE`) before sending. That's cheaper and just as readable.
 - **Scanned PDFs** (photos of pages inside a PDF) work, but cost more tokens and are less accurate. The eval set (§7.9) should include one.
 - **Answer cut off** (`status == "incomplete"`, reason `max_output_tokens`): a 40-page "course handbook" instead of a syllabus. Tell the user to upload only the syllabus pages; don't just raise `max_output_tokens`.
 - **Prompt changes are behaviour changes.** Bump `PROMPT_VERSION` and re-run the eval script before merging. Record the before/after scores in the PR.
-- **Cost surprises**: each run is about $0.15–0.35. The eval script runs 5 syllabi, about $1–2. Don't put it in a loop or in CI.
+- **Cost surprises**: the first real read cost $0.007 on `gpt-5-mini`; a long syllabus might reach a few cents. Still, never call the real API in a loop or in CI.
 
 ## 15.14 Process
 
