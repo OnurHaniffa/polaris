@@ -104,3 +104,37 @@ def compute_student_profile(offerings: Iterable[OfferingInputs]) -> StudentProfi
         po_scores=propagate(lo_values, po_edges),
         po_contributors=dict(contributors),
     )
+
+
+def evidence_offerings(profile: StudentProfile) -> dict[Hashable, set[int]]:
+    """po_id -> the offerings that actually fed this PO (a linked LO with a score)."""
+    result: dict[Hashable, set[int]] = defaultdict(set)
+    for po_id, links in profile.po_contributors.items():
+        for offering_id, lo_id, _weight in links:
+            node = profile.lo_scores.get((offering_id, lo_id))
+            if node is not None and node.score is not None:
+                result[po_id].add(offering_id)
+    return dict(result)
+
+
+def contribution_by_offering(profile: StudentProfile) -> dict[Hashable, dict[int, Decimal]]:
+    """po_id -> {offering_id: points that offering contributes to the PO score}.
+
+    share(offering) = Σ_(links of that offering) w × LO score  ÷  Σ_(all links with a score) w.
+    The shares of one PO add up to its score exactly (same denominator, split numerator).
+    POs with no evidence are absent, exactly like a None score."""
+    result: dict[Hashable, dict[int, Decimal]] = {}
+    for po_id, links in profile.po_contributors.items():
+        present = []
+        for offering_id, lo_id, weight in links:
+            node = profile.lo_scores.get((offering_id, lo_id))
+            if node is not None and node.score is not None:
+                present.append((offering_id, node.score, weight))
+        denominator = sum((w for _, _, w in present), ZERO)
+        if denominator == ZERO:
+            continue
+        shares: dict[int, Decimal] = defaultdict(lambda: ZERO)
+        for offering_id, score, weight in present:
+            shares[offering_id] += score * weight / denominator
+        result[po_id] = dict(shares)
+    return result
