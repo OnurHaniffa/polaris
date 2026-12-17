@@ -152,5 +152,7 @@ def test_retaken_course_is_marked_superseded():
 def test_profile_query_count_is_bounded(client, django_assert_max_num_queries):
     data = elif_scenario()
     client.force_login(data.student)
-    with django_assert_max_num_queries(25):
+    # S7-04: +1 query for contribution offerings, +1 for trend terms, +1 per term for the cumulative
+    # loader. The count grows with the number of terms (3-4), never with the number of students.
+    with django_assert_max_num_queries(35):
         client.get(reverse("student:profile"))

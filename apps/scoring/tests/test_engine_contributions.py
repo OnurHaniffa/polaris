@@ -20,8 +20,7 @@ def elif_inputs(offering_id=7):
         offering_id=offering_id,
         grades={1: D(90), 2: D(80)},
         max_scores={1: D(100), 2: D(100)},
-        assessment_lo_edges=(Edge(1, "lo1", D(60)), Edge(2, "lo1", D(40)),
-                             Edge(1, "lo2", D(40)), Edge(2, "lo2", D(100))),
+        assessment_lo_edges=(Edge(1, "lo1", D(60)), Edge(2, "lo1", D(40)), Edge(1, "lo2", D(40)), Edge(2, "lo2", D(100))),
         lo_po_edges=(Edge("lo1", "po1", D(4)), Edge("lo2", "po1", D(2)), Edge("lo2", "po2", D(5))),
     )
 
@@ -54,9 +53,13 @@ def test_two_courses_split_the_score_by_weighted_points():
 
 
 def test_links_without_lo_score_are_ignored():
-    ungraded = OfferingInputs(offering_id=2, grades={}, max_scores={1: D(100)},
-                              assessment_lo_edges=(Edge(1, "lo", D(100)),),
-                              lo_po_edges=(Edge("lo", "po1", D(5)),))
+    ungraded = OfferingInputs(
+        offering_id=2,
+        grades={},
+        max_scores={1: D(100)},
+        assessment_lo_edges=(Edge(1, "lo", D(100)),),
+        lo_po_edges=(Edge("lo", "po1", D(5)),),
+    )
     profile = compute_student_profile([single_lo(1, 70, 2), ungraded])
 
     assert contribution_by_offering(profile)["po1"] == {1: D(70)}
@@ -64,9 +67,13 @@ def test_links_without_lo_score_are_ignored():
 
 
 def test_po_without_evidence_is_absent():
-    ungraded = OfferingInputs(offering_id=1, grades={}, max_scores={1: D(100)},
-                              assessment_lo_edges=(Edge(1, "lo", D(100)),),
-                              lo_po_edges=(Edge("lo", "po1", D(5)),))
+    ungraded = OfferingInputs(
+        offering_id=1,
+        grades={},
+        max_scores={1: D(100)},
+        assessment_lo_edges=(Edge(1, "lo", D(100)),),
+        lo_po_edges=(Edge("lo", "po1", D(5)),),
+    )
     profile = compute_student_profile([ungraded])
 
     assert contribution_by_offering(profile) == {}
@@ -79,17 +86,19 @@ def student_inputs(draw):
     for offering_id in range(1, draw(st.integers(1, 4)) + 1):
         lo_ids = range(1, draw(st.integers(1, 3)) + 1)
         graded = draw(st.booleans())
-        offerings.append(OfferingInputs(
-            offering_id=offering_id,
-            grades={1: draw(st.decimals(min_value=0, max_value=100, places=1))} if graded else {},
-            max_scores={1: D(100)},
-            assessment_lo_edges=tuple(Edge(1, lo, D(draw(st.integers(1, 100)))) for lo in lo_ids),
-            lo_po_edges=tuple(
-                Edge(lo, po, D(draw(st.integers(1, 5))))
-                for lo in lo_ids
-                for po in sorted(draw(st.sets(st.integers(1, 4), min_size=1, max_size=3)))
-            ),
-        ))
+        offerings.append(
+            OfferingInputs(
+                offering_id=offering_id,
+                grades={1: draw(st.decimals(min_value=0, max_value=100, places=1))} if graded else {},
+                max_scores={1: D(100)},
+                assessment_lo_edges=tuple(Edge(1, lo, D(draw(st.integers(1, 100)))) for lo in lo_ids),
+                lo_po_edges=tuple(
+                    Edge(lo, po, D(draw(st.integers(1, 5))))
+                    for lo in lo_ids
+                    for po in sorted(draw(st.sets(st.integers(1, 4), min_size=1, max_size=3)))
+                ),
+            )
+        )
     return offerings
 
 

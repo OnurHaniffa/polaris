@@ -20,8 +20,18 @@ from apps.catalog.selectors import po_set_for_student, setup_status
 from apps.grading.models import Grade
 from apps.outcomes.models import Assessment, LearningOutcome
 from apps.scoring.aggregates import class_lo_summary, program_po_summary
-from apps.scoring.engine import ZERO, NodeScore, compute_student_profile, display, normalise
+from apps.scoring.engine import (
+    ZERO,
+    NodeScore,
+    compute_student_profile,
+    contribution_by_offering,
+    display,
+    normalise,
+)
 from apps.scoring.loaders import load_offering_inputs, load_student_inputs
+
+from .charts import profile_payload
+from .summary import plain_language_summary
 
 NO_EVIDENCE = NodeScore(score=None, coverage=ZERO)
 
@@ -84,6 +94,31 @@ def _chart_data(rows: list[PORow], threshold: Decimal) -> dict:
     }
 
 
+@dataclass(frozen=True)
+class Trend:
+    terms: list
+    series: dict  # po_id -> one cumulative score (or None) per term
+
+
+def student_trend(student: User, pos) -> Trend:
+    """Cumulative PO scores at the end of each term the student was enrolled in (T1.5)."""
+    terms = list(
+        Term.objects.filter(
+            offerings__enrollments__student=student,
+            offerings__enrollments__status=Enrollment.Status.ENROLLED,
+        )
+        .distinct()
+        .order_by("starts_on")
+    )
+    series = {po.id: [] for po in pos}
+    for term in terms:
+        profile = compute_student_profile(load_student_inputs(student, include_open_terms=True, up_to_term=term))
+        for po in pos:
+            node = profile.po_scores.get(po.id)
+            series[po.id].append(None if node is None else node.score)
+    return Trend(terms=terms, series=series)
+
+
 def student_profile_context(student: User, *, viewer: User) -> dict:
     program = student_program(student)
     if program is None:
@@ -126,6 +161,12 @@ def student_profile_context(student: User, *, viewer: User) -> dict:
             )
         )
 
+    shares = contribution_by_offering(profile)
+    offering_ids = {oid for per_po in shares.values() for oid in per_po}
+    offerings = {o.pk: o for o in CourseOffering.objects.filter(pk__in=offering_ids).select_related("course", "term")}
+    ordered = sorted(offering_ids, key=lambda oid: (offerings[oid].term.starts_on, offerings[oid].course.code))
+    trend = student_trend(student, pos)
+
     return {
         "student": student,
         "program": program,
@@ -136,6 +177,13 @@ def student_profile_context(student: User, *, viewer: User) -> dict:
         "courses": _course_rows(student),
         "has_any_score": any(r.score is not None for r in rows),
         "is_self": viewer == student,
+        # S7-04
+        "pos": pos,
+        "summary": plain_language_summary(profile, pos, threshold=threshold),
+        "trend": trend,
+        "trend_rows": [(po, trend.series[po.id]) for po in pos],
+        "contribution_rows": [(offerings[oid], [shares.get(po.id, {}).get(oid) for po in pos]) for oid in ordered],
+        "charts": profile_payload(pos=pos, rows=rows, shares=shares, offerings=offerings, trend=trend, threshold=threshold),
     }
 
 

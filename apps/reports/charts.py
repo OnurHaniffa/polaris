@@ -1,4 +1,5 @@
 """Turn engine results into JSON for Chart.js. Numbers are rounded exactly like |score."""
+
 from decimal import Decimal
 
 from apps.scoring.engine import display
@@ -29,9 +30,6 @@ def profile_payload(*, pos, rows, shares, offerings, trend, threshold) -> dict:
         ],
         "trend": {
             "labels": [term.name for term in trend.terms],
-            "datasets": [
-                {"label": f"PO {po.number}", "data": [chart_number(v) for v in trend.series[po.id]]}
-                for po in pos
-            ],
+            "datasets": [{"label": f"PO {po.number}", "data": [chart_number(v) for v in trend.series[po.id]]} for po in pos],
         },
     }

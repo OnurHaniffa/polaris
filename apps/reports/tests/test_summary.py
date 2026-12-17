@@ -5,13 +5,17 @@ from apps.reports.summary import plain_language_summary
 from apps.scoring.engine import Edge, OfferingInputs, compute_student_profile
 
 D = Decimal
-POS = [SimpleNamespace(id=f"po{n}", number=n, short_name=name)
-       for n, name in [(1, "Maths"), (2, "Problem solving"), (3, "Communication")]]
+POS = [
+    SimpleNamespace(id=f"po{n}", number=n, short_name=name)
+    for n, name in [(1, "Maths"), (2, "Problem solving"), (3, "Communication")]
+]
 
 
 def offering(offering_id, grade, links):
     return OfferingInputs(
-        offering_id=offering_id, grades={1: D(grade)}, max_scores={1: D(100)},
+        offering_id=offering_id,
+        grades={1: D(grade)},
+        max_scores={1: D(100)},
         assessment_lo_edges=(Edge(1, "lo", D(100)),),
         lo_po_edges=tuple(Edge("lo", po, D(w)) for po, w in links),
     )
@@ -32,10 +36,12 @@ def test_strongest_and_missing_evidence():
 
 
 def test_least_evidence_and_below_threshold():
-    profile = compute_student_profile([
-        offering(1, 90, [("po1", 3), ("po2", 3), ("po3", 2)]),
-        offering(2, 40, [("po1", 3), ("po2", 3)]),
-    ])
+    profile = compute_student_profile(
+        [
+            offering(1, 90, [("po1", 3), ("po2", 3), ("po3", 2)]),
+            offering(2, 40, [("po1", 3), ("po2", 3)]),
+        ]
+    )
     lines = plain_language_summary(profile, POS, threshold=D(70))
 
     assert lines[1] == "PO 3 (Communication) has the least evidence so far: 1 course."
