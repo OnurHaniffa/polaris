@@ -175,3 +175,12 @@
 /* Syllabus review (S6-02): keep Save / Apply visible while scrolling a long syllabus. */
 .pl-sticky-actions { position: sticky; top: 0; z-index: 10; background: var(--bs-body-bg);
   padding: .5rem 0; border-bottom: 1px solid var(--bs-border-color-translucent); }
+
+/* S7-01 coverage heat map */
+.heatmap .num { font-variant-numeric: tabular-nums; min-width: 2.75rem; }
+.heat-0 { background: transparent; color: var(--bs-secondary-color); }
+.heat-1 { background: color-mix(in srgb, var(--pl-primary) 12%, transparent); }
+.heat-2 { background: color-mix(in srgb, var(--pl-primary) 30%, transparent); }
+.heat-3 { background: color-mix(in srgb, var(--pl-primary) 65%, transparent); color: #fff; }
+.heat-4 { background: color-mix(in srgb, var(--pl-primary) 85%, transparent); color: #fff; }
+.heat-flag { background: color-mix(in srgb, var(--bs-warning) 30%, transparent); }
