@@ -15,6 +15,7 @@ from django.db.models import F, Max, Q
 from apps.catalog.models import CourseOffering
 from apps.catalog.services import ensure_term_open
 from apps.core.audit import record, snapshot
+from apps.scoring.tasks import schedule_refresh
 
 from .matrix import (
     A_LO,
@@ -83,6 +84,7 @@ def delete_lo(user, lo) -> None:
     The audit event stores the weights that disappeared, so the history can explain a
     changed PO score later."""
     with transaction.atomic():
+        schedule_refresh(lo.offering_id)
         offering = _lock_offering(lo.offering)
         ensure_term_open(offering)
         lo = LearningOutcome.objects.get(pk=lo.pk, offering=offering)
@@ -161,6 +163,7 @@ def create_assessment(user, offering, **fields) -> Assessment:
 def update_assessment(user, assessment, *, confirm_max_change=False, **fields) -> Assessment:
     _check_fields(fields)
     with transaction.atomic():
+        schedule_refresh(assessment.offering_id)
         offering = _lock_offering(assessment.offering)
         ensure_term_open(offering)
         # Re-read inside the lock: the caller's object may be stale or already modified in memory.
@@ -205,6 +208,7 @@ def update_assessment(user, assessment, *, confirm_max_change=False, **fields) -
 
 def delete_assessment(user, assessment) -> None:
     with transaction.atomic():
+        schedule_refresh(assessment.offering_id)
         offering = _lock_offering(assessment.offering)
         ensure_term_open(offering)
         assessment = Assessment.objects.select_for_update().get(pk=assessment.pk, offering=offering)
@@ -278,6 +282,7 @@ def _as_audit(rows) -> dict[str, str]:
 
 def save_assessment_lo_matrix(user, offering, cells: list[Cell], *, expected_version: str) -> MatrixSaveResult:
     with transaction.atomic():
+        schedule_refresh(offering.pk)
         offering = _lock_offering(offering)
         ensure_term_open(offering)
         _check_version(offering, A_LO, expected_version)
@@ -334,6 +339,7 @@ def save_lo_po_matrix(user, offering, cells: list[Cell], *, expected_version: st
     from apps.catalog.selectors import active_po_set
 
     with transaction.atomic():
+        schedule_refresh(offering.pk)
         offering = _lock_offering(offering)
         ensure_term_open(offering)
         _check_version(offering, LO_PO, expected_version)

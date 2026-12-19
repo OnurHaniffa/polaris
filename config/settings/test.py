@@ -8,3 +8,4 @@ STORAGES = {
     **STORAGES,  # noqa: F405
     "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
 }
+USE_SCORE_SNAPSHOTS = False  # tests opt in explicitly with the settings fixture
