@@ -8,9 +8,19 @@ from django.utils import timezone
 from apps.accounts.models import ProgramMembership
 from apps.catalog.models import Term
 from apps.core.tests.factories import (
-    AssessmentFactory, AssessmentLOWeightFactory, CourseFactory, EnrollmentFactory, GradeFactory,
-    LearningOutcomeFactory, LOPOWeightFactory, MembershipFactory, OfferingFactory,
-    ProgramOutcomeFactory, ProgramOutcomeSetFactory, TermFactory, UserFactory,
+    AssessmentFactory,
+    AssessmentLOWeightFactory,
+    CourseFactory,
+    EnrollmentFactory,
+    GradeFactory,
+    LearningOutcomeFactory,
+    LOPOWeightFactory,
+    MembershipFactory,
+    OfferingFactory,
+    ProgramOutcomeFactory,
+    ProgramOutcomeSetFactory,
+    TermFactory,
+    UserFactory,
 )
 from apps.core.tests.scenarios import small_department
 from apps.scoring.aggregates import attainment_matrix, attainment_students, student_po_scores
@@ -42,14 +52,12 @@ def grade(off, a, user, mark):
 
 
 def fall_term(status):
-    return TermFactory(code="2026F", starts_on=dt.date(2026, 9, 14), ends_on=dt.date(2027, 1, 22),
-                       status=status)
+    return TermFactory(code="2026F", starts_on=dt.date(2026, 9, 14), ends_on=dt.date(2027, 1, 22), status=status)
 
 
 @pytest.fixture
 def dept(db):
-    term = TermFactory(code="2026S", starts_on=dt.date(2026, 2, 9), ends_on=dt.date(2026, 6, 5),
-                       status=Term.Status.CLOSED)
+    term = TermFactory(code="2026S", starts_on=dt.date(2026, 2, 9), ends_on=dt.date(2026, 6, 5), status=Term.Status.CLOSED)
     off0 = OfferingFactory(term=term)
     program = off0.course.program
     program.attainment_threshold = Decimal("60")

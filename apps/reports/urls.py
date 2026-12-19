@@ -15,5 +15,4 @@ urlpatterns = [
     path("offerings/<int:offering_id>/results/", views.course_results, name="results"),
     path("department/", views.department, name="department"),
     path("department/attainment/<int:po_id>/", views.attainment_students, name="attainment_students"),
-    
 ]

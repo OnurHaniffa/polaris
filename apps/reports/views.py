@@ -13,6 +13,7 @@ from apps.scoring.aggregates import attainment_students as attainment_students_f
 from . import selectors
 from .forms import AttainmentOptionsForm, DepartmentFilterForm
 
+
 def _student_for_head(request, user_id) -> User:
     student = get_object_or_404(User, pk=user_id)
     if not can_view_student(request.user, student):
@@ -69,6 +70,7 @@ def department(request):
     ctx["form"] = form
     return render(request, "reports/department.html", ctx)
 
+
 @login_required
 @require_role("head")
 @require_GET
@@ -83,7 +85,14 @@ def attainment_students(request, po_id):
         raise Http404
     rows = attainment_students_for(program, po=po, by=by, key=key, terms=terms)
     users = User.objects.in_bulk([r.student_id for r in rows])
-    return render(request, "reports/attainment_students.html", {
-        "po": po, "key": key, "by": by, "threshold": program.attainment_threshold,
-        "rows": [(users[r.student_id], r) for r in rows],
-    })
+    return render(
+        request,
+        "reports/attainment_students.html",
+        {
+            "po": po,
+            "key": key,
+            "by": by,
+            "threshold": program.attainment_threshold,
+            "rows": [(users[r.student_id], r) for r in rows],
+        },
+    )
