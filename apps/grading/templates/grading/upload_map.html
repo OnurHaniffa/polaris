@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Match columns · {{ offering.course.code }}{% endblock %}
+{% block content %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+
+<h2 class="h4">Match the columns</h2>
+<p class="text-body-secondary">
+  <strong>{{ job.original_filename }}</strong> has {{ row_count }} row{{ row_count|pluralize }}.
+  We guessed what each column holds. Check every dropdown, then continue. Still nothing is saved.
+</p>
+
+<form method="post">
+  {% csrf_token %}
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>
+  {% endif %}
+  <div class="table-responsive">
+    <table class="table align-middle">
+      <thead>
+        <tr><th scope="col">Column</th><th scope="col">Name in the file</th><th scope="col">First values</th><th scope="col">Means</th></tr>
+      </thead>
+      <tbody>
+        {% for field, letter, samples in columns %}
+        <tr>
+          <td class="font-monospace">{{ letter }}</td>
+          <td><label for="{{ field.id_for_label }}">{{ field.label }}</label></td>
+          <td class="small text-body-secondary">{{ samples|join:", "|default:"(empty)" }}</td>
+          <td>
+            <select name="{{ field.html_name }}" id="{{ field.id_for_label }}" class="form-select form-select-sm">
+              {% for value, text in field.field.choices %}
+                <option value="{{ value }}"{% if field.value|stringformat:"s" == value|stringformat:"s" %} selected{% endif %}>{{ text }}</option>
+              {% endfor %}
+            </select>
+            {% if forloop.counter0 in fuzzy_cols %}
+              <span class="badge text-bg-warning mt-1">Best guess, please check</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="d-flex gap-2">
+    <button class="btn btn-primary">Check the file</button>
+    <a class="btn btn-outline-secondary" href="{% url 'grading:upload' offering_id=offering.pk %}">Upload a different file</a>
+  </div>
+</form>
+{% endblock %}

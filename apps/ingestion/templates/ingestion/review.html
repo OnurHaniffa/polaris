@@ -1,0 +1,123 @@
+{% extends "base.html" %}
+{% block title %}Review · {{ job.original_filename }}{% endblock %}
+{% block content %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+<form id="discard-form" method="post" action="{% url 'ingestion:discard' job_id=job.pk %}">{% csrf_token %}</form>
+
+<form method="post" action="{% url 'ingestion:review' job_id=job.pk %}" novalidate>
+  {% csrf_token %}
+  <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3 pl-sticky-actions">
+    <div>
+      <h2 class="h4 mb-0">Review what we read from {{ job.original_filename }}</h2>
+      <p class="text-body-secondary small mb-0">{{ offering.course.code }} · {{ offering.term.name }} ·
+        nothing is saved to the course until you click Apply</p>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="submit" form="discard-form" class="btn btn-outline-danger">Discard</button>
+      <button type="submit" class="btn btn-outline-primary">Save draft</button>
+      <button type="submit" class="btn btn-primary" formaction="{% url 'ingestion:apply' job_id=job.pk %}">Apply to course</button>
+    </div>
+  </div>
+
+  {% if form.non_form_errors %}<div class="alert alert-danger">{{ form.non_form_errors|join:" " }}</div>{% endif %}
+
+  {% if warnings %}
+  <div class="alert alert-warning" role="status">
+    <p class="fw-semibold mb-1">Check these before applying</p>
+    <ul class="mb-0">{% for w in warnings %}<li>{{ w }}</li>{% endfor %}</ul>
+  </div>
+  {% endif %}
+
+  {% if has_setup %}
+  <div class="alert {% if has_grades %}alert-danger{% else %}alert-info{% endif %}">
+    {% if has_grades %}
+      This course already has grades, so applying a syllabus is not possible. Edit the setup by hand instead.
+    {% else %}
+      This course already has a setup.
+      <div class="form-check mt-1">
+        <input class="form-check-input" type="checkbox" name="replace" value="1" id="replace">
+        <label class="form-check-label" for="replace">Replace the current learning outcomes, assessments and weights</label>
+      </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <section class="card mb-3" aria-labelledby="course-h">
+    <div class="card-body">
+      <h3 id="course-h" class="h5">Course</h3>
+      <p class="mb-1">{{ form.draft.course.code|default:"—" }} · {{ form.draft.course.title|default:"—" }}</p>
+      {% if mismatches %}
+        <ul class="small text-warning-emphasis mb-0">{% for m in mismatches %}<li>{{ m }}</li>{% endfor %}</ul>
+        <p class="small text-body-secondary mb-0">The catalog is not changed. Ask the head if the catalog is wrong.</p>
+      {% else %}
+        <p class="small text-success mb-0">✓ Matches the catalog</p>
+      {% endif %}
+    </div>
+  </section>
+
+  <section class="card mb-3" aria-labelledby="lo-h">
+    <div class="card-body">
+      <h3 id="lo-h" class="h5">Learning outcomes</h3>
+      {{ form.lo_formset.management_form }}
+      {% for f in form.lo_formset %}
+      <div class="row g-2 align-items-start mb-2">
+        {{ f.key }}{{ f.source_quote }}
+        <div class="col-auto pt-2 fw-semibold">{% if f.initial %}{{ forloop.counter }}{% else %}+{% endif %}</div>
+        <div class="col">
+          <label class="visually-hidden" for="{{ f.description.id_for_label }}">Learning outcome {{ forloop.counter }}</label>
+          {{ f.description.as_widget }}
+          {% for e in f.description.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}
+          {% if f.initial.source_quote %}
+            <details class="small mt-1"><summary>Source in the syllabus</summary>
+              <blockquote class="blockquote-footer mb-0 mt-1">{{ f.initial.source_quote }}</blockquote></details>
+          {% endif %}
+        </div>
+        {% if f.initial %}<div class="col-auto pt-2">
+          <div class="form-check"><input class="form-check-input" type="checkbox" name="{{ f.DELETE.html_name }}" id="{{ f.DELETE.id_for_label }}">
+          <label class="form-check-label small" for="{{ f.DELETE.id_for_label }}">Remove</label></div></div>{% endif %}
+      </div>
+      {% endfor %}
+      <p class="small text-body-secondary mb-0">Type into the last row to add an outcome, then Save draft to give it grid cells.</p>
+    </div>
+  </section>
+
+  <section class="card mb-3" aria-labelledby="as-h">
+    <div class="card-body">
+      <h3 id="as-h" class="h5">Assessments</h3>
+      {{ form.assessment_formset.management_form }}
+      <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead><tr><th>Name</th><th>Kind</th><th>Max</th><th>Course %</th><th><span class="visually-hidden">Remove</span></th></tr></thead>
+        <tbody>
+        {% for f in form.assessment_formset %}
+          <tr title="{{ f.initial.source_quote }}">
+            <td>{{ f.key }}{{ f.source_quote }}{{ f.name.as_widget }}{% for e in f.name.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</td>
+            <td>{{ f.kind.as_widget }}</td>
+            <td style="max-width:7rem">{{ f.max_score.as_widget }}{% for e in f.max_score.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</td>
+            <td style="max-width:7rem">{{ f.course_weight.as_widget }}{% for e in f.course_weight.errors %}<div class="invalid-feedback d-block">{{ e }}</div>{% endfor %}</td>
+            <td>{% if f.initial %}<input class="form-check-input" type="checkbox" name="{{ f.DELETE.html_name }}" aria-label="Remove {{ f.initial.name }}">{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="card mb-3" aria-labelledby="grid-h">
+    <div class="card-body">
+      <h3 id="grid-h" class="h5">Weights</h3>
+      <p class="small mb-2">
+        <span class="pl-legend__swatch" style="background:var(--pl-origin-document)"></span>doc: from the document ·
+        <span class="pl-legend__swatch" style="background:var(--pl-origin-derived)"></span>calc: derived from the course weight ·
+        <span class="pl-legend__swatch" style="background:var(--pl-origin-ai)"></span>AI: suggested by AI (hover for the reason) ·
+        plain: entered by you
+      </p>
+      <div class="row g-4">
+        <div class="col-xl-5">{% include "includes/weight_grid.html" with grid=a_lo_grid editable=True only %}</div>
+        <div class="col-xl-7">{% include "includes/weight_grid.html" with grid=lo_po_grid editable=True only %}</div>
+      </div>
+    </div>
+  </section>
+</form>
+{% endblock %}

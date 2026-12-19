@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Reading {{ job.original_filename }}{% endblock %}
+{% block content %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+<h2 class="h4 mb-3">{{ job.original_filename }}</h2>
+
+{% partialdef status inline %}
+<div id="job-status"
+     {% if job.status == "pending" or job.status == "processing" %}
+       hx-get="{% url 'ingestion:status' job_id=job.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"
+     {% endif %}>
+  {% include "includes/job_status.html" with job=job offering=offering only %}
+</div>
+{% endpartialdef %}
+{% endblock %}

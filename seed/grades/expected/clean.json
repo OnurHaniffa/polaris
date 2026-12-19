@@ -1,0 +1,26 @@
+{
+  "summary": {"create": 17, "update": 0, "unchanged": 0, "excused": 1, "empty": 1, "cell_errors": 0, "row_errors": 0, "not_enrolled": 0, "missing": 0},
+  "changes": [
+    {"cell": "C2", "student_number": "2026-0001", "assessment": "Midterm I", "kind": "create", "old": "", "old_excused": false, "new": "90", "new_excused": false},
+    {"cell": "D2", "student_number": "2026-0001", "assessment": "Project", "kind": "create", "old": "", "old_excused": false, "new": "80", "new_excused": false},
+    {"cell": "E2", "student_number": "2026-0001", "assessment": "Quiz 1", "kind": "create", "old": "", "old_excused": false, "new": "18", "new_excused": false},
+    {"cell": "C3", "student_number": "2026-0002", "assessment": "Midterm I", "kind": "create", "old": "", "old_excused": false, "new": "75.5", "new_excused": false},
+    {"cell": "D3", "student_number": "2026-0002", "assessment": "Project", "kind": "create", "old": "", "old_excused": false, "new": "88", "new_excused": false},
+    {"cell": "E3", "student_number": "2026-0002", "assessment": "Quiz 1", "kind": "create", "old": "", "old_excused": false, "new": "15", "new_excused": false},
+    {"cell": "C4", "student_number": "2026-0003", "assessment": "Midterm I", "kind": "create", "old": "", "old_excused": false, "new": "62", "new_excused": false},
+    {"cell": "D4", "student_number": "2026-0003", "assessment": "Project", "kind": "create", "old": "", "old_excused": false, "new": "70", "new_excused": false},
+    {"cell": "E4", "student_number": "2026-0003", "assessment": "Quiz 1", "kind": "create", "old": "", "old_excused": false, "new": "", "new_excused": true},
+    {"cell": "C5", "student_number": "2026-0004", "assessment": "Midterm I", "kind": "create", "old": "", "old_excused": false, "new": "48", "new_excused": false},
+    {"cell": "D5", "student_number": "2026-0004", "assessment": "Project", "kind": "create", "old": "", "old_excused": false, "new": "55", "new_excused": false},
+    {"cell": "E5", "student_number": "2026-0004", "assessment": "Quiz 1", "kind": "create", "old": "", "old_excused": false, "new": "9.5", "new_excused": false},
+    {"cell": "C6", "student_number": "2026-0005", "assessment": "Midterm I", "kind": "create", "old": "", "old_excused": false, "new": "100", "new_excused": false},
+    {"cell": "D6", "student_number": "2026-0005", "assessment": "Project", "kind": "create", "old": "", "old_excused": false, "new": "92", "new_excused": false},
+    {"cell": "E6", "student_number": "2026-0005", "assessment": "Quiz 1", "kind": "create", "old": "", "old_excused": false, "new": "20", "new_excused": false},
+    {"cell": "C7", "student_number": "2026-0006", "assessment": "Midterm I", "kind": "create", "old": "", "old_excused": false, "new": "81", "new_excused": false},
+    {"cell": "E7", "student_number": "2026-0006", "assessment": "Quiz 1", "kind": "create", "old": "", "old_excused": false, "new": "12", "new_excused": false}
+  ],
+  "cell_errors": [],
+  "row_issues": [],
+  "missing_students": [],
+  "empty_cells": 1
+}

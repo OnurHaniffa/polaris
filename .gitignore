@@ -220,9 +220,14 @@ __marimo__/
 .streamlit/secrets.toml
 
 # Project
+!docs/build/
 .env
 media/
 staticfiles/
 .DS_Store
 .idea/
 .vscode/
+
+# POlaris additions (spec §10.3)
+*.sqlite3
+junit.xml

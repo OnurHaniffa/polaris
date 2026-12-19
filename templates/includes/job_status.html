@@ -1,0 +1,33 @@
+{# Status card for a background job. Params: job (IngestionJob), offering. #}
+{% if job.status == "pending" or job.status == "processing" %}
+  <div class="card card-body" role="status" aria-live="polite">
+    <div class="d-flex align-items-center gap-3">
+      <div class="spinner-border text-primary" aria-hidden="true"></div>
+      <div>
+        <p class="mb-1 fw-semibold">{% if job.status == "pending" %}Waiting to start…{% else %}Reading your syllabus…{% endif %}</p>
+        <p class="mb-0 text-body-secondary small">This usually takes 20–60 seconds. You can leave this page; we keep working,
+          and the result will be under "Earlier uploads" on the syllabus page.</p>
+      </div>
+    </div>
+  </div>
+{% elif job.status == "failed" %}
+  <div class="card card-body border-danger" role="alert">
+    <p class="fw-semibold text-danger mb-1">We couldn't set up the course from this file</p>
+    <p class="mb-3">{{ job.error|default:"Something went wrong." }}</p>
+    <div class="d-flex flex-wrap gap-2">
+      <a class="btn btn-primary" href="{% url 'outcomes:setup' offering_id=offering.pk %}">Set up manually instead</a>
+      <a class="btn btn-outline-secondary" href="{% url 'ingestion:start' offering_id=offering.pk %}">Try another file</a>
+    </div>
+  </div>
+{% elif job.status == "ready" %}
+  <div class="card card-body border-success" role="status">
+    <p class="fw-semibold mb-1">Finished reading this syllabus</p>
+    <p class="mb-0">The review screen isn't available on this server yet. Set up the course manually for now.</p>
+  </div>
+{% elif job.status == "discarded" %}
+  <div class="card card-body"><p class="mb-2">This upload was discarded.</p>
+    <a href="{% url 'ingestion:start' offering_id=offering.pk %}">Upload another file</a></div>
+{% elif job.status == "applied" %}
+  <div class="card card-body border-success"><p class="mb-2">Applied {{ job.applied_at|date:"j M Y, H:i" }}.</p>
+    <a href="{% url 'outcomes:mapping' offering_id=offering.pk %}">Open the mapping</a></div>
+{% endif %}

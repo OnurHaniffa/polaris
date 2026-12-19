@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+{% load polaris %}
+
+{% block title %}Department · {{ program.code }}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+  <h1 class="h3 mb-0">Department · {{ program.code }}</h1>
+  <form method="get" action="{% url 'reports:department' %}" class="d-flex flex-wrap align-items-end gap-2"
+        aria-label="Dashboard filters"
+        hx-get="{% url 'reports:department' %}" hx-trigger="change" hx-target="#dashboard-body"
+        hx-swap="outerHTML" hx-push-url="true">
+    {{ form.f }}
+    <div>
+      <label for="{{ form.term_from.id_for_label }}" class="form-label small mb-0">{{ form.term_from.label }}</label>
+      {{ form.term_from }}
+    </div>
+    <div>
+      <label for="{{ form.term_to.id_for_label }}" class="form-label small mb-0">{{ form.term_to.label }}</label>
+      {{ form.term_to }}
+    </div>
+    <div>
+      <label for="{{ form.cohort.id_for_label }}" class="form-label small mb-0">{{ form.cohort.label }}</label>
+      {{ form.cohort }}
+    </div>
+    <div class="form-check mb-1">
+      {{ form.closed_only }}
+      <label for="{{ form.closed_only.id_for_label }}" class="form-check-label small">{{ form.closed_only.label }}</label>
+    </div>
+    <button type="submit" class="btn btn-sm btn-outline-secondary">Apply</button>
+  </form>
+</div>
+
+{% partial dashboard_body %}
+{% endblock %}
+
+{% partialdef dashboard_body %}
+<div id="dashboard-body">
+  <p class="small text-body-secondary mb-3" role="status">
+    Showing {{ filters.label }}. Threshold {{ threshold|score }}.
+    {% if filters.closed_only %}
+      <a href="{% query_transform f=1 closed_only='' %}">Include open terms</a>
+    {% else %}
+      <a href="{% query_transform f=1 closed_only=1 %}">Closed terms only</a>
+    {% endif %}
+    · <a href="{% url 'reports:department' %}">Reset filters</a>
+  </p>
+
+  {% if not filters.terms %}
+    {% include "includes/empty_state.html" with title="No terms in this range" message="Widen the term range or include open terms." only %}
+  {% else %}
+    <div class="table-responsive mb-4">
+      <table class="table align-middle pl-scores">
+        <caption class="visually-hidden">Program outcome averages and attainment</caption>
+        <thead>
+          <tr>
+            <th scope="col">PO</th><th scope="col">Outcome</th>
+            <th scope="col" class="text-end">Average</th>
+            <th scope="col" class="text-end">Students with evidence</th>
+            <th scope="col" class="w-25">Attaining (≥ {{ threshold|score }})</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in summaries %}
+            <tr>
+              <td class="fw-semibold">{{ s.po.number }}</td>
+              <td title="{{ s.po.description }}">{{ s.po.short_name }}</td>
+              <td class="text-end">{% include "includes/score_badge.html" with value=s.mean threshold=threshold only %}</td>
+              <td class="text-end">{{ s.n_evidence }}</td>
+              <td>
+                {% if s.rate is None %}
+                  <span class="text-body-secondary small">No student has evidence yet</span>
+                {% else %}
+                  <div class="d-flex align-items-center gap-2">
+                    <div class="progress flex-grow-1" role="progressbar" aria-label="Attainment rate PO {{ s.po.number }}"
+                         aria-valuenow="{{ s.n_attaining }}" aria-valuemin="0" aria-valuemax="{{ s.n_evidence }}" style="height: 8px">
+                      <div class="progress-bar" style="width: {{ s.rate|pct }}"></div>
+                    </div>
+                    <span class="small text-nowrap">{{ s.rate|pct }} <span class="text-body-secondary">({{ s.n_attaining }}/{{ s.n_evidence }})</span></span>
+                  </div>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% partial attainment %}
+    {% partial coverage %}
+  {% endif %}
+
+  {% partial completion %}
+
+  <div class="d-flex gap-2 mb-4" id="export-area">
+    {# S7-03 fills this with the export buttons #}
+  </div>
+</div>
+{% endpartialdef %}
+
+{% partialdef attainment %}
+<section class="card mb-4" aria-labelledby="attainment-title">
+  <div class="card-body">
+    <h2 id="attainment-title" class="h5 mb-1">Attainment by {% if attainment.by == "term" %}term{% else %}cohort{% endif %}</h2>
+    <p class="text-body-secondary small mb-3">Share of students at or above {{ attainment.threshold|score }}. Click a cell to see the students.</p>
+    {% if not attainment or not attainment.columns %}
+      <p class="text-body-secondary mb-0">No scored students in this selection.</p>
+    {% else %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <caption class="visually-hidden">Attainment rate per program outcome</caption>
+          <thead>
+            <tr>
+              <th scope="col">PO</th>
+              {% for col in attainment.columns %}<th scope="col" class="text-center">{{ col.label }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in attainment.rows %}
+              <tr>
+                <th scope="row">PO {{ row.po.number }} <span class="text-body-secondary fw-normal">{{ row.po.short_name }}</span></th>
+                {% for cell in row.cells %}
+                  <td class="text-center num">
+                    {% if cell.rate is None %}<span class="text-body-secondary">–</span>
+                    {% else %}<a href="{% url 'reports:attainment_students' row.po.pk %}?by={{ attainment.by }}&amp;key={{ cell.key }}">{{ cell.rate|pct }}</a>
+                      <span class="small text-body-secondary">({{ cell.attaining }}/{{ cell.scored }})</span>{% endif %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </div>
+</section>
+{% endpartialdef %}
+
+{% partialdef coverage %}
+<section class="card mb-4" aria-labelledby="coverage-title">
+  <div class="card-body">
+    <h2 id="coverage-title" class="h5 mb-1">Coverage heat map</h2>
+    <p class="text-body-secondary small mb-3">
+      Sum of LO→PO weights (1–5) per course, from the latest offering of each course in the selected terms.
+      Darker = stronger link. Every cell also shows its number.
+    </p>
+    {% if not coverage.rows %}
+      <p class="text-body-secondary mb-0">No courses in these terms. Pick a wider term range, or ask instructors to set up their mappings.</p>
+    {% else %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle heatmap mb-2">
+          <caption class="visually-hidden">Sum of learning-outcome to program-outcome weights per course and program outcome</caption>
+          <thead>
+            <tr>
+              <th scope="col">Course</th>
+              {% for po in coverage.pos %}
+                <th scope="col" class="text-center"><abbr title="{{ po.short_name }}: {{ po.description }}">PO&nbsp;{{ po.number }}</abbr></th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in coverage.rows %}
+              <tr>
+                <th scope="row" class="text-nowrap">{{ row.course.code }} <span class="text-body-secondary fw-normal">{{ row.course.title }}</span></th>
+                {% for cell in row.cells %}
+                  <td class="text-center num heat-{{ cell.level }}">{{ cell.value }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              {% for t in coverage.totals %}
+                <td class="text-center num fw-semibold{% if t.flags %} heat-flag{% endif %}">
+                  {{ t.value }}{% if t.flags %}<span aria-hidden="true"> ⚠</span><span class="visually-hidden"> (warning)</span>{% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {% if coverage.flagged %}
+        <ul class="list-unstyled small mb-0" aria-label="Under-covered program outcomes">
+          {% for t in coverage.flagged %}
+            <li><span aria-hidden="true">⚠</span> <strong>PO {{ t.po.number }}</strong> {{ t.po.short_name }}: {{ t.flags|join:"; " }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
+{% endpartialdef %}
+{% partialdef completion %}
+<section class="card mb-4" aria-labelledby="completion-title">
+  <div class="card-body">
+    {% if completion_term %}
+      <h2 id="completion-title" class="h5">
+        {{ completion_term.name }} completion: {{ completion_done }}/{{ completion|length }} courses fully published
+      </h2>
+      {% if not completion %}
+        {% include "includes/empty_state.html" with title="No offerings this term" message="Create offerings under Catalog → Offerings." only %}
+      {% else %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <caption class="visually-hidden">Setup and publishing status of each offering in {{ completion_term.name }}</caption>
+            <thead>
+              <tr>
+                <th scope="col">Course</th>
+                <th scope="col">Instructors</th>
+                <th scope="col" class="text-end">Students</th>
+                <th scope="col">Published</th>
+                <th scope="col">Mapping</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in completion %}
+                <tr>
+                  <th scope="row"><a href="{% url 'catalog:offering' row.offering.pk %}">{{ row.offering.course.code }}</a>
+                    {% if row.offering.section != "1" %}<span class="text-body-secondary">§{{ row.offering.section }}</span>{% endif %}</th>
+                  <td>{% for person in row.offering.instructors.all %}{{ person.get_full_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span class="text-danger">None assigned</span>{% endfor %}</td>
+                  <td class="text-end num">{{ row.n_students }}</td>
+                  <td>
+                    <div class="d-flex align-items-center gap-2">
+                      <div class="progress flex-grow-1" style="height: .5rem" role="progressbar"
+                           aria-label="Assessments published" aria-valuenow="{{ row.n_published }}" aria-valuemin="0" aria-valuemax="{{ row.n_assessments }}">
+                        <div class="progress-bar{% if row.fully_published %} bg-success{% endif %}" style="width: {{ row.published_share|pct }}"></div>
+                      </div>
+                      <span class="small num text-nowrap">{{ row.n_published }}/{{ row.n_assessments }}</span>
+                    </div>
+                  </td>
+                  <td>
+                    {% if row.mapping_complete %}<span class="text-success">✓ Complete</span>
+                    {% else %}<span class="text-danger">✗ Incomplete</span>{% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% endif %}
+    {% else %}
+      <h2 id="completion-title" class="h5">Completion</h2>
+      {% include "includes/empty_state.html" with title="No terms yet" message="Create a term under Catalog → Terms." only %}
+    {% endif %}
+  </div>
+</section>
+{% endpartialdef %}

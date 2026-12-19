@@ -1,0 +1,27 @@
+{
+  "summary": {"create": 6, "update": 1, "unchanged": 2, "excused": 1, "empty": 0, "cell_errors": 3, "row_errors": 1, "not_enrolled": 1, "missing": 1},
+  "changes": [
+    {"cell": "C2", "student_number": "2026-0001", "assessment": "Midterm I", "kind": "unchanged", "old": "90", "old_excused": false, "new": "90", "new_excused": false},
+    {"cell": "D2", "student_number": "2026-0001", "assessment": "Project", "kind": "update", "old": "75", "old_excused": false, "new": "80", "new_excused": false},
+    {"cell": "E2", "student_number": "2026-0001", "assessment": "Quiz 1", "kind": "create", "old": "", "old_excused": false, "new": "18", "new_excused": false},
+    {"cell": "C3", "student_number": "2026-0002", "assessment": "Midterm I", "kind": "create", "old": "", "old_excused": false, "new": "85.5", "new_excused": false},
+    {"cell": "D3", "student_number": "2026-0002", "assessment": "Project", "kind": "create", "old": "", "old_excused": false, "new": "88", "new_excused": false},
+    {"cell": "E3", "student_number": "2026-0002", "assessment": "Quiz 1", "kind": "unchanged", "old": "15", "old_excused": false, "new": "15", "new_excused": false},
+    {"cell": "C4", "student_number": "2026-0003", "assessment": "Midterm I", "kind": "create", "old": "", "old_excused": false, "new": "", "new_excused": true},
+    {"cell": "D5", "student_number": "2026-0004", "assessment": "Project", "kind": "create", "old": "", "old_excused": false, "new": "55", "new_excused": false},
+    {"cell": "E5", "student_number": "2026-0004", "assessment": "Quiz 1", "kind": "create", "old": "", "old_excused": false, "new": "9.5", "new_excused": false}
+  ],
+  "cell_errors": [
+    {"cell": "D4", "student_number": "2026-0003", "assessment_name": "Project", "raw": "-5", "code": "negative", "message": "Scores can't be negative."},
+    {"cell": "E4", "student_number": "2026-0003", "assessment_name": "Quiz 1", "raw": "abc", "code": "not_a_number", "message": "“abc” is not a number. Use a number, EX for excused, or leave the cell empty."},
+    {"cell": "C5", "student_number": "2026-0004", "assessment_name": "Midterm I", "raw": "105", "code": "above_max", "message": "Max for Midterm I is 100."}
+  ],
+  "row_issues": [
+    {"rows": [6, 7], "student_number": "2026-0005", "code": "duplicate", "message": "Student 2026-0005 appears on rows 6, 7. Keep one row per student."},
+    {"rows": [9], "student_number": "2026-9999", "code": "not_enrolled", "message": "2026-9999 (row 9) is not enrolled in this course. Row skipped."}
+  ],
+  "missing_students": [
+    "2026-0006"
+  ],
+  "empty_cells": 0
+}

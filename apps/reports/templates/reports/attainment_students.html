@@ -1,0 +1,20 @@
+{% load polaris %}
+<p class="small text-body-secondary">PO {{ po.number }} {{ po.short_name }} ·
+  {% if by == "cohort" %}cohort {{ key }}{% else %}term {{ key }}{% endif %} · threshold {{ threshold|weight }}</p>
+{% if rows %}
+<table class="table table-sm">
+  <thead><tr><th scope="col">Student</th><th scope="col" class="text-end">PO {{ po.number }}</th><th scope="col"><span class="visually-hidden">Attains</span></th></tr></thead>
+  <tbody>
+  {% for user, row in rows %}
+    <tr>
+      <td><a href="{% url 'reports:department_student' user.pk %}">{{ user.get_full_name }}</a>
+        <span class="small text-body-secondary">{{ user.student_number }}</span></td>
+      <td class="text-end pl-num">{{ row.score|score }}</td>
+      <td>{% if row.attains %}<span class="text-success">✓ attains</span>{% else %}<span class="text-danger">▼ below</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>No student has a score for this outcome here.</p>
+{% endif %}

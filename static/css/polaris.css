@@ -1,0 +1,186 @@
+/* POlaris design tokens (spec §8.2). Bootstrap does the heavy lifting; this file only adds
+   our colours and the few components Bootstrap lacks. Use the variables, never raw hex. */
+
+:root {
+  --pl-primary: #1f3a68;         /* navy: actions */
+  --pl-accent: #e0a100;          /* amber: highlights */
+  --pl-attained: #1e7b4a;        /* green: score >= threshold */
+  --pl-below: #b42318;           /* red: score < threshold */
+  --pl-none: #6c737f;            /* grey: no evidence */
+  --pl-draft: #c27c00;           /* amber dot: unpublished change */
+  --pl-ai: #6941c6;              /* violet: AI-suggested */
+  --pl-derived: #0e7c86;         /* teal: derived by rule */
+  --pl-document: #1d5fd1;        /* blue: read from the document */
+  --pl-surface: #ffffff;
+  --pl-border: #d8dde6;
+
+  --bs-primary: var(--pl-primary);
+  --bs-primary-rgb: 31, 58, 104;
+  --bs-link-color: var(--pl-primary);
+  --bs-link-color-rgb: 31, 58, 104;
+}
+
+[data-bs-theme="dark"] {
+  --pl-primary: #8fb3ff;
+  --pl-accent: #f5c04a;
+  --pl-attained: #5fd39a;
+  --pl-below: #ff8a80;
+  --pl-none: #a3abb8;
+  --pl-draft: #f5c04a;
+  --pl-ai: #b9a3ff;
+  --pl-derived: #5fd4de;
+  --pl-document: #8fb3ff;
+  --pl-surface: #1b1f27;
+  --pl-border: #343b48;
+
+  --bs-primary-rgb: 143, 179, 255;
+  --bs-link-color: var(--pl-primary);
+  --bs-link-color-rgb: 143, 179, 255;
+}
+
+.btn-primary {
+  --bs-btn-bg: var(--pl-primary);
+  --bs-btn-border-color: var(--pl-primary);
+  --bs-btn-hover-bg: color-mix(in srgb, var(--pl-primary) 85%, black);
+  --bs-btn-hover-border-color: color-mix(in srgb, var(--pl-primary) 85%, black);
+}
+[data-bs-theme="dark"] .btn-primary { --bs-btn-color: #10141b; }
+
+/* Digits line up in every score column */
+.pl-num, .pl-num td, .pl-badge, .pl-coverage-label { font-variant-numeric: tabular-nums; }
+
+.pl-navbar { border-bottom: 1px solid var(--pl-border); background: var(--pl-surface); }
+.pl-accent { color: var(--pl-accent); }
+
+/* score_badge */
+.pl-badge {
+  display: inline-block; min-width: 4.5rem; padding: .15rem .5rem; border-radius: .375rem;
+  font-weight: 600; text-align: right; border: 1px solid currentColor;
+}
+.pl-badge-ok { color: var(--pl-attained); }
+.pl-badge-low { color: var(--pl-below); }
+.pl-badge-none { color: var(--pl-none); text-align: center; }
+
+/* coverage_bar */
+.pl-coverage { display: flex; align-items: center; gap: .5rem; }
+.pl-coverage .progress { flex: 1; height: .5rem; }
+.pl-coverage .progress-bar { background: var(--pl-primary); }
+.pl-coverage-label { font-size: .8rem; color: var(--pl-none); min-width: 2.75rem; text-align: right; }
+
+/* state chips (grids, wizard) */
+.pl-chip { padding: .1rem .5rem; border-radius: 1rem; font-size: .85rem; border: 1px solid currentColor; }
+.pl-chip-draft { color: var(--pl-draft); }
+.pl-chip-ai { color: var(--pl-ai); }
+.pl-chip-derived { color: var(--pl-derived); }
+.pl-chip-document { color: var(--pl-document); }
+
+/* empty_state */
+.pl-empty { padding: 3rem 1rem; border: 1px dashed var(--pl-border); border-radius: .75rem; }
+.pl-empty-mark { font-size: 2rem; color: var(--pl-accent); }
+
+/* toasts: a coloured edge per message level */
+.pl-toast { border-left: 4px solid var(--pl-primary); }
+.pl-toast-success { border-left-color: var(--pl-attained); }
+.pl-toast-error { border-left-color: var(--pl-below); }
+.pl-toast-warning { border-left-color: var(--pl-draft); }
+
+/* keyboard focus must always be visible */
+:focus-visible { outline: 3px solid var(--pl-accent); outline-offset: 2px; }
+
+/* static/css/polaris.css — weight grids (S2-05) */
+/* Cell backgrounds are light tints of the §8.2 semantic tokens (S1-09), so dark mode follows automatically */
+:root {
+  --pl-origin-document: color-mix(in srgb, var(--pl-document) 16%, transparent);
+  --pl-origin-derived: color-mix(in srgb, var(--pl-derived) 16%, transparent);
+  --pl-origin-ai: color-mix(in srgb, var(--pl-ai) 16%, transparent);
+}
+
+.pl-grid { width: auto; }
+.pl-grid__rowhead { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
+.pl-grid thead th, .pl-grid__rowhead { position: sticky; background: var(--bs-body-bg); }
+.pl-grid thead th { top: 0; z-index: 2; }
+.pl-grid__rowhead { left: 0; z-index: 1; }
+.pl-cell { position: relative; min-width: 4.25rem; padding: .15rem !important; }
+.pl-cell__input { width: 3.75rem; margin: 0 auto; font-variant-numeric: tabular-nums; padding: .15rem .25rem; }
+.pl-cell__input.is-invalid { background-image: none; padding-right: .25rem; }  /* no icon: cells are too narrow */
+.pl-cell .invalid-feedback { position: absolute; z-index: 3; width: 12rem; left: 0; top: 100%;
+  background: var(--bs-body-bg); border: 1px solid var(--bs-danger); border-radius: .25rem; padding: .15rem .35rem; }
+.pl-cell--document { background: var(--pl-origin-document); }
+.pl-cell--derived { background: var(--pl-origin-derived); }
+.pl-cell--ai_suggested { background: var(--pl-origin-ai); }
+.pl-cell__mark { position: absolute; top: 1px; right: 3px; font-size: .625rem; line-height: 1;
+  color: var(--bs-secondary-color); pointer-events: none; }
+.pl-legend__swatch { display: inline-block; width: .9rem; height: .9rem; border-radius: .2rem;
+  vertical-align: -2px; margin-right: .25rem; border: 1px solid var(--bs-border-color); }
+.pl-col-tip { text-decoration: underline dotted; cursor: help; }
+.pl-total--zero { color: var(--bs-danger-text-emphasis); }
+
+/* static/css/polaris.css — mapping lint (S2-07) */
+.pl-lint__item { display: flex; gap: .5rem; align-items: baseline; padding: .35rem .6rem;
+  border-left: 3px solid transparent; border-radius: .25rem; margin-bottom: .25rem; }
+.pl-lint__item--error { border-left-color: var(--bs-danger); background: var(--bs-danger-bg-subtle); }
+.pl-lint__item--warning { border-left-color: var(--bs-warning); background: var(--bs-warning-bg-subtle); }
+.pl-lint__item--info { border-left-color: var(--bs-info); background: var(--bs-info-bg-subtle); }
+.pl-lint__icon { width: 1rem; text-align: center; flex-shrink: 0; }
+
+/* static/css/polaris.css  — grade sheet (S2-06) */
+.grade-sheet-wrap { max-height: 75vh; overflow: auto; }
+.grade-sheet { border-collapse: separate; border-spacing: 0; }
+.grade-sheet thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: var(--bs-body-bg);
+  box-shadow: inset 0 -1px 0 var(--bs-border-color);
+}
+.grade-sheet tbody th {
+  position: sticky; left: 0; z-index: 1;
+  background: var(--bs-body-bg);
+  box-shadow: inset -1px 0 0 var(--bs-border-color);
+}
+.grade-sheet thead th:first-child { left: 0; z-index: 3; }
+.grade-cell { position: relative; min-width: 6.5rem; padding: .25rem .35rem; }
+.grade-cell .grade-input { text-align: right; font-variant-numeric: tabular-nums; }
+.grade-cell .invalid-feedback { white-space: normal; font-size: .75rem; }
+.grade-cell.has-draft::after {
+  content: ""; position: absolute; top: .4rem; right: .4rem;
+  width: .45rem; height: .45rem; border-radius: 50%;
+  background: var(--pl-draft, #f59f00);
+}
+.grade-cell.is-excused .grade-input { font-style: italic; color: var(--bs-secondary-color); }
+
+/* mini histogram (S3-03) */
+.pl-histogram {
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+  height: 28px;
+  min-width: 60px;
+}
+.pl-histogram > span {
+  flex: 1;
+  min-height: 1px;
+  background: var(--pl-primary, #1f3a5f);
+  opacity: 0.75;
+}
+
+/* Drop zone around a file input (S6-01). The input is visually hidden, not display:none, so it keeps
+   keyboard focus; :focus-within shows a keyboard user where they are. */
+.pl-dropzone { position: relative; display: flex; flex-direction: column; align-items: center; gap: .25rem;
+  padding: 2.5rem 1rem; border: 2px dashed var(--bs-border-color); border-radius: .75rem;
+  text-align: center; cursor: pointer; }
+.pl-dropzone:focus-within, .pl-dropzone.is-dragover { border-color: var(--pl-primary); background: var(--bs-tertiary-bg); }
+.pl-dropzone input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.pl-dropzone__title { font-weight: 600; }
+.pl-dropzone__hint { color: var(--bs-secondary-color); font-size: .875rem; }
+
+/* Syllabus review (S6-02): keep Save / Apply visible while scrolling a long syllabus. */
+.pl-sticky-actions { position: sticky; top: 0; z-index: 10; background: var(--bs-body-bg);
+  padding: .5rem 0; border-bottom: 1px solid var(--bs-border-color-translucent); }
+
+/* S7-01 coverage heat map */
+.heatmap .num { font-variant-numeric: tabular-nums; min-width: 2.75rem; }
+.heat-0 { background: transparent; color: var(--bs-secondary-color); }
+.heat-1 { background: color-mix(in srgb, var(--pl-primary) 12%, transparent); }
+.heat-2 { background: color-mix(in srgb, var(--pl-primary) 30%, transparent); }
+.heat-3 { background: color-mix(in srgb, var(--pl-primary) 65%, transparent); color: #fff; }
+.heat-4 { background: color-mix(in srgb, var(--pl-primary) 85%, transparent); color: #fff; }
+.heat-flag { background: color-mix(in srgb, var(--bs-warning) 30%, transparent); }

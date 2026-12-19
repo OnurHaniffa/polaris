@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Set up from syllabus · {{ offering.course.code }}{% endblock %}
+{% block content %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+
+<h2 class="h4">Set up this course from its syllabus</h2>
+<p class="text-body-secondary">We read the file, find the learning outcomes, assessments and any outcome mapping,
+  and show you everything to review. <strong>Nothing is saved to the course until you click Apply.</strong></p>
+
+{% if has_setup %}
+  <div class="alert alert-warning" role="alert">
+    This course already has learning outcomes or assessments. You can still upload a syllabus, but applying it
+    will <strong>replace</strong> the current setup, and that is only allowed while the course has no grades.
+  </div>
+{% endif %}
+
+<form method="post" enctype="multipart/form-data" class="card card-body mb-4" novalidate>
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+  <label class="pl-dropzone" data-dropzone for="{{ form.file.id_for_label }}">
+    <span class="pl-dropzone__title">Drop the syllabus here, or click to choose a file</span>
+    <span class="pl-dropzone__hint">{{ form.file.help_text }}</span>
+    <span class="pl-dropzone__name" data-dropzone-name aria-live="polite"></span>
+    {{ form.file }}
+  </label>
+  {% for err in form.file.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+  <div class="d-flex flex-wrap gap-2 mt-3">
+    <button type="submit" class="btn btn-primary">Read syllabus</button>
+    <a class="btn btn-link" href="{% url 'outcomes:setup' offering_id=offering.pk %}">Set up manually instead</a>
+  </div>
+</form>
+
+{% if recent_jobs %}
+<h3 class="h5">Earlier uploads</h3>
+<ul class="list-group mb-4">
+  {% for j in recent_jobs %}
+  <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+    <span>{{ j.original_filename }} · {{ j.created_at|date:"j M, H:i" }}</span>
+    <a href="{% url 'ingestion:job' job_id=j.pk %}" class="badge text-bg-light text-decoration-none">{{ j.get_status_display }}</a>
+  </li>
+  {% endfor %}
+</ul>
+{% endif %}
+{% endblock %}
