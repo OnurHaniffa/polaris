@@ -191,3 +191,18 @@ def test_attainment_students_respects_cohort(dept):
     rows = attainment_students(program, po=po1, by="term", key="2026S", terms=[term], cohort=2023)
 
     assert [r.student_id for r in rows] == [s2023.pk]
+
+
+def test_cohort_filter_counts_only_that_cohorts_students(dept):
+    program, term, po1, po2 = dept
+    off, a = one_assessment_course(program, term, po1)
+    grade(off, a, student(program, 2023), 80)
+    grade(off, a, student(program, 2024), 40)
+
+    everyone = attainment_matrix(program, by="cohort", terms=[term])
+    only_2023 = attainment_matrix(program, by="term", terms=[term], cohort=2023)
+
+    assert sum(c.scored for c in everyone.rows[0].cells) == 2
+    assert len(only_2023.rows[0].cells) == 1          # one term column
+    assert only_2023.rows[0].cells[0].scored == 1     # the 2024 student is excluded
+    assert only_2023.rows[0].cells[0].attaining == 1   # 80 >= threshold 60
