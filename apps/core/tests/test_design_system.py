@@ -37,7 +37,7 @@ def test_weight_filter(value, expected):
 def test_query_transform_changes_one_key():
     request = RequestFactory().get("/department/", {"term": "2025F", "cohort": "2023"})
     out = Template("{% load polaris %}{% query_transform term='2026F' cohort=None %}").render(Context({"request": request}))
-    assert out == "term=2026F"
+    assert out == "?term=2026F"
 
 
 @pytest.mark.parametrize(

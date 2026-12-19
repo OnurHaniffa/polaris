@@ -1,5 +1,6 @@
 # apps/reports/filters.py
 """Dashboard filters (T1.6). Parsed from the query string, never stored."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -16,7 +17,7 @@ class DashboardFilters:
     term_to: Term | None
     cohort: int | None
     closed_only: bool
-    terms: tuple[Term, ...]   # the terms that pass every filter, oldest first
+    terms: tuple[Term, ...]  # the terms that pass every filter, oldest first
 
     def to_params(self) -> dict[str, str]:
         """The same filters as query-string / form values. Used by export buttons and stored on ExportJob."""
@@ -32,8 +33,7 @@ class DashboardFilters:
     def label(self) -> str:
         """Human description, printed on the page and on every export."""
         if self.term_from and self.term_to:
-            span = (self.term_from.name if self.term_from == self.term_to
-                    else f"{self.term_from.name} – {self.term_to.name}")
+            span = self.term_from.name if self.term_from == self.term_to else f"{self.term_from.name} – {self.term_to.name}"
         elif self.term_from or self.term_to:
             span = f"from {self.term_from.name}" if self.term_from else f"up to {self.term_to.name}"
         else:
@@ -56,16 +56,19 @@ class DashboardFilterForm(forms.Form):
 
     def __init__(self, data=None, *, program):
         if data is not None and "f" not in data:
-            data = None                      # first visit, or a link without filters: use defaults
+            data = None  # first visit, or a link without filters: use defaults
         super().__init__(data)
         self.program = program
         self._terms = list(Term.objects.order_by("starts_on"))
         term_choices = [(t.code, t.name) for t in self._terms]
         self.fields["term_from"].choices = term_choices
         self.fields["term_to"].choices = term_choices
-        cohorts = (ProgramMembership.objects
-                   .filter(program=program, role=ProgramMembership.Role.STUDENT, cohort_year__isnull=False)
-                   .values_list("cohort_year", flat=True).distinct().order_by("cohort_year"))
+        cohorts = (
+            ProgramMembership.objects.filter(program=program, role=ProgramMembership.Role.STUDENT, cohort_year__isnull=False)
+            .values_list("cohort_year", flat=True)
+            .distinct()
+            .order_by("cohort_year")
+        )
         self.fields["cohort"].choices = [("", "All cohorts")] + [(str(y), str(y)) for y in cohorts]
         for name, value in self._defaults().items():
             self.fields[name].initial = value
@@ -93,7 +96,8 @@ class DashboardFilterForm(forms.Form):
         if start and end and start.starts_on > end.starts_on:
             start, end = end, start
         terms = [
-            t for t in self._terms
+            t
+            for t in self._terms
             if (start is None or t.starts_on >= start.starts_on)
             and (end is None or t.starts_on <= end.starts_on)
             and (not values["closed_only"] or t.status == Term.Status.CLOSED)
