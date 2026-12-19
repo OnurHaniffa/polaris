@@ -85,4 +85,57 @@
   <p class="text-body-secondary">No offerings in {{ selected_term.name }}.</p>
 {% endif %}
 {% endif %}
+<section class="card mb-4" aria-labelledby="coverage-title">
+  <div class="card-body">
+    <h2 id="coverage-title" class="h5 mb-1">Coverage heat map</h2>
+    <p class="text-body-secondary small mb-3">
+      Sum of LO→PO weights (1–5) per course, from the latest offering of each course in the selected terms.
+      Darker = stronger link. Every cell also shows its number.
+    </p>
+    {% if not coverage.rows %}
+      <p class="text-body-secondary mb-0">No courses in these terms. Pick a wider term range, or ask instructors to set up their mappings.</p>
+    {% else %}
+      <div class="table-responsive">
+        <table class="table table-sm align-middle heatmap mb-2">
+          <caption class="visually-hidden">Sum of learning-outcome to program-outcome weights per course and program outcome</caption>
+          <thead>
+            <tr>
+              <th scope="col">Course</th>
+              {% for po in coverage.pos %}
+                <th scope="col" class="text-center"><abbr title="{{ po.short_name }}: {{ po.description }}">PO&nbsp;{{ po.number }}</abbr></th>
+              {% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in coverage.rows %}
+              <tr>
+                <th scope="row" class="text-nowrap">{{ row.course.code }} <span class="text-body-secondary fw-normal">{{ row.course.title }}</span></th>
+                {% for cell in row.cells %}
+                  <td class="text-center num heat-{{ cell.level }}">{{ cell.value }}</td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Total</th>
+              {% for t in coverage.totals %}
+                <td class="text-center num fw-semibold{% if t.flags %} heat-flag{% endif %}">
+                  {{ t.value }}{% if t.flags %}<span aria-hidden="true"> ⚠</span><span class="visually-hidden"> (warning)</span>{% endif %}
+                </td>
+              {% endfor %}
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+      {% if coverage.flagged %}
+        <ul class="list-unstyled small mb-0" aria-label="Under-covered program outcomes">
+          {% for t in coverage.flagged %}
+            <li><span aria-hidden="true">⚠</span> <strong>PO {{ t.po.number }}</strong> {{ t.po.short_name }}: {{ t.flags|join:"; " }}</li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+    {% endif %}
+  </div>
+</section>
 {% endblock %}
