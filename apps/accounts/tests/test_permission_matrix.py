@@ -78,6 +78,7 @@ class Row:
     expect: dict  # persona → expected status code
     kwargs: Callable[[World], dict] = _no_kwargs
     scenario: str = ""  # shown in the test id, e.g. "closed term"
+    query: str = ""  # e.g. "?key=x", appended to the URL
 
     @property
     def id(self) -> str:
@@ -367,6 +368,13 @@ ROWS: list[Row] = [
         CSE_OBJECT,
         lambda world: {**_cse_po(world), "user_id": world.users["student"].pk},
     ),
+    Row(
+        "reports:attainment_students",
+        "GET",
+        CSE_OBJECT,
+        _cse_po,
+        query="?key=2024",
+    ),
     Row("reports:department", "GET", DEPARTMENT),
     Row("reports:results", "GET", READ_OFFERING, offering_kwargs("open_offering"), "open"),
     Row("reports:results", "GET", READ_OFFERING, offering_kwargs("closed_offering"), "closed"),
@@ -389,7 +397,7 @@ def test_url_role_matrix(world, row, persona):
     if user is not None:
         client.force_login(user)
 
-    url = reverse(row.name, kwargs=row.kwargs(world))
+    url = reverse(row.name, kwargs=row.kwargs(world)) + row.query
     response = getattr(client, row.method.lower())(url)
 
     expected = row.expect[persona]
