@@ -7,13 +7,15 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.conf import settings
 from django.db.models import Sum
 
 from apps.accounts.models import ProgramMembership, User
-from apps.catalog.models import Course, CourseOffering, Enrollment, ProgramOutcome, ProgramOutcomeSet
+from apps.catalog.models import Course, CourseOffering, Enrollment, ProgramOutcome, ProgramOutcomeSet, Term
 from apps.catalog.selectors import active_po_set
 from apps.outcomes.models import LOPOWeight
 
+from . import snapshots
 from .engine import ZERO, NodeScore, compute_student_profile
 from .loaders import load_offering_inputs, load_student_inputs
 
@@ -164,6 +166,13 @@ def program_po_summary(program, *, terms, include_open_terms, cohort=None) -> li
     if not terms:
         return [POSummary(po=po, mean=None, n_evidence=0, n_attaining=0) for po in pos]
     up_to_term = max(terms, key=lambda t: t.starts_on)
+    if getattr(settings, "USE_SCORE_SNAPSHOTS", True) and (include_open_terms or up_to_term.status == Term.Status.CLOSED):
+        totals = snapshots.read_po_totals(program.pk, term_id=up_to_term.pk, cohort=cohort)
+        result = []
+        for po in pos:
+            scored, attaining, avg = totals.get(po.id, (0, 0, None))
+            result.append(POSummary(po=po, mean=avg, n_evidence=scored, n_attaining=attaining))
+        return result
     threshold = program.attainment_threshold
 
     # Tek filter çağrısı: rol ve kohort aynı membership satırına bağlanır.
@@ -253,6 +262,26 @@ def _flags(value: int, course_count: int) -> tuple[str, ...]:
     return tuple(flags)
 
 
+def _coverage_sums(offerings, po_set, po_ids) -> dict[int, dict[int, int]]:
+    """offering id -> {po id -> summed LO->PO weight}. Read from mv_course_po_coverage when
+    snapshots are on, otherwise computed live; both give the same numbers."""
+    if getattr(settings, "USE_SCORE_SNAPSHOTS", True):
+        return snapshots.read_coverage_by_offering([o.id for o in offerings], po_ids)
+    sums = (
+        LOPOWeight.objects.filter(
+            learning_outcome__offering__in=offerings,
+            program_outcome__po_set=po_set,
+        )
+        .values("learning_outcome__offering_id", "program_outcome_id")
+        .annotate(total=Sum("weight"))
+        .order_by()
+    )
+    by_offering: dict[int, dict[int, int]] = {}
+    for row in sums:
+        by_offering.setdefault(row["learning_outcome__offering_id"], {})[row["program_outcome_id"]] = row["total"]
+    return by_offering
+
+
 def coverage_matrix(program, *, terms) -> CoverageMatrix:
     """Course × PO table of summed LO→PO weights, from the latest offering of each course
     within `terms`. Mapping data only: no grades, no engine."""
@@ -271,18 +300,7 @@ def coverage_matrix(program, *, terms) -> CoverageMatrix:
     for off in offerings:
         latest.setdefault(off.course_id, off)  # first one per course = newest term, section "1"
 
-    sums = (
-        LOPOWeight.objects.filter(
-            learning_outcome__offering__in=list(latest.values()),
-            program_outcome__po_set=po_set,
-        )
-        .values("learning_outcome__offering_id", "program_outcome_id")
-        .annotate(total=Sum("weight"))
-        .order_by()
-    )
-    by_offering: dict[int, dict[int, int]] = {}
-    for row in sums:
-        by_offering.setdefault(row["learning_outcome__offering_id"], {})[row["program_outcome_id"]] = row["total"]
+    by_offering = _coverage_sums(list(latest.values()), po_set, [po.id for po in pos])
 
     max_cell = max((v for cells in by_offering.values() for v in cells.values()), default=0)
 

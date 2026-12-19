@@ -92,11 +92,7 @@ def _snapshot_student_id(student_id: int, program, now) -> None:
                 )
             )
 
-    terms = Term.objects.filter(
-        offerings__enrollments__student_id=student_id,
-        offerings__enrollments__status=Enrollment.Status.ENROLLED,
-        offerings__course__program=program,
-    ).distinct()
+    terms = Term.objects.exclude(status=Term.Status.PLANNED).order_by("starts_on")
     for term in terms:
         profile = compute_student_profile(load_student_inputs(student, up_to_term=term))
         for po_id, node in profile.po_scores.items():
@@ -176,3 +172,35 @@ def read_coverage(program_id: int, *, term_ids: list[int]) -> dict[tuple[int, in
     with connection.cursor() as cur:
         cur.execute(sql, [program_id, term_ids])
         return {(off, po): Decimal(total) for off, po, total in cur.fetchall()}
+
+
+def read_po_totals(program_id: int, *, term_id: int, cohort: int | None = None) -> dict[int, tuple[int, int, Decimal | None]]:
+    """po_id -> (students scored, students attaining, mean score) at one term, optionally for
+    one cohort. Counts add up across cohorts; the mean is weighted by the students scored."""
+    sql = """
+        SELECT program_outcome_id,
+               SUM(students_scored), SUM(students_attaining),
+               SUM(mean_score * students_scored) / NULLIF(SUM(students_scored), 0)
+        FROM mv_po_attainment
+        WHERE program_id = %s AND term_id = %s
+          AND (%s::int IS NULL OR cohort_year = %s::int)
+        GROUP BY program_outcome_id
+    """
+    with connection.cursor() as cur:
+        cur.execute(sql, [program_id, term_id, cohort, cohort])
+        return {po_id: (int(scored or 0), int(attaining or 0), mean) for po_id, scored, attaining, mean in cur.fetchall()}
+
+
+def read_coverage_by_offering(offering_ids: list[int], po_ids: list[int]) -> dict[int, dict[int, int]]:
+    """offering_id -> {po_id -> summed LO->PO weight}, limited to the given POs."""
+    sql = """
+        SELECT offering_id, program_outcome_id, total_weight
+        FROM mv_course_po_coverage
+        WHERE offering_id = ANY(%s) AND program_outcome_id = ANY(%s)
+    """
+    result: dict[int, dict[int, int]] = {}
+    with connection.cursor() as cur:
+        cur.execute(sql, [offering_ids, po_ids])
+        for offering_id, po_id, total in cur.fetchall():
+            result.setdefault(offering_id, {})[po_id] = int(total)
+    return result

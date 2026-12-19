@@ -110,3 +110,44 @@ def test_publish_triggers_snapshot_refresh():
     publish_assessment(s.instructor, s.midterm)
     publish_assessment(s.instructor, s.project)
     assert StudentPOScore.objects.filter(student=s.student, scope="cumulative").exists()
+
+
+@pytest.mark.parametrize("cohort", [None, 2024, 1999])
+def test_program_po_summary_from_view_equals_live(settings, cohort):
+    from apps.scoring.aggregates import program_po_summary
+
+    data = small_department()
+    for offering in data.offerings:
+        snapshot_offering(offering)
+    refresh_views()
+
+    settings.USE_SCORE_SNAPSHOTS = False
+    live = program_po_summary(data.program, terms=[data.term], include_open_terms=True, cohort=cohort)
+    settings.USE_SCORE_SNAPSHOTS = True
+    fast = program_po_summary(data.program, terms=[data.term], include_open_terms=True, cohort=cohort)
+
+    assert [(r.po.id, r.n_evidence, r.n_attaining) for r in fast] == [(r.po.id, r.n_evidence, r.n_attaining) for r in live]
+    for a, b in zip(fast, live, strict=True):
+        if b.mean is None:
+            assert a.mean is None
+        else:
+            assert abs(a.mean - b.mean) < Decimal("1e-10")
+
+
+def test_coverage_matrix_from_view_equals_live(settings):
+    from apps.scoring.aggregates import coverage_matrix
+
+    s = elif_scenario()
+    refresh_views()
+
+    def shape(m):
+        rows = [(r.course.pk, tuple(c.value for c in r.cells), tuple(c.level for c in r.cells), r.total) for r in m.rows]
+        return rows, [(t.value, t.course_count, t.flags) for t in m.totals], m.max_cell
+
+    settings.USE_SCORE_SNAPSHOTS = False
+    live = shape(coverage_matrix(s.program, terms=[s.offering.term]))
+    settings.USE_SCORE_SNAPSHOTS = True
+    fast = shape(coverage_matrix(s.program, terms=[s.offering.term]))
+
+    assert live[0], "scenario should produce at least one row"
+    assert fast == live
