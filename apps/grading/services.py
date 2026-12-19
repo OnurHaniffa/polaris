@@ -18,6 +18,7 @@ from apps.catalog.services import ensure_term_open
 from apps.core import audit
 from apps.ingestion.models import IngestionJob
 from apps.outcomes.models import Assessment
+from apps.scoring.tasks import schedule_refresh
 
 from . import upload
 from .models import Grade
@@ -126,6 +127,7 @@ def _iso(value):
 def publish_assessment(user, assessment, *, expected_changes: int | None = None) -> PublishResult:
     """Make the current draft grades of one assessment visible to students, all at once (B7)."""
     with transaction.atomic():
+        schedule_refresh(assessment.offering_id)
         locked = Assessment.objects.select_for_update(of=("self",)).select_related("offering").get(pk=assessment.pk)
         offering = locked.offering
         _lock_open_term(offering)
@@ -186,6 +188,7 @@ def unpublish_assessment(user, assessment, *, reason: str) -> int:
     if len(reason) < 5:
         raise ValidationError("Say briefly why you are unpublishing (at least 5 characters).", code="reason")
     with transaction.atomic():
+        schedule_refresh(assessment.offering_id)
         locked = Assessment.objects.select_for_update(of=("self",)).select_related("offering").get(pk=assessment.pk)
         offering = locked.offering
         _lock_open_term(offering)

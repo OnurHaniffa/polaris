@@ -17,6 +17,7 @@ from apps.catalog.models import (
     Term,
 )
 from apps.core import audit
+from apps.scoring.tasks import schedule_refresh
 
 TERM_FIELDS = ["code", "name", "starts_on", "ends_on", "status"]
 COURSE_FIELDS = ["program", "code", "title", "credits", "ects"]
@@ -194,6 +195,7 @@ def update_offering(user, offering: CourseOffering, *, section: str | None = Non
 def enroll(user, offering: CourseOffering, student) -> Enrollment:
     """Enroll a student (or re-enroll a dropped one).
     B3 AC 4: duplicates are refused with a message."""
+    schedule_refresh(offering.pk)
     ensure_term_open(offering)
     program = offering.course.program
     if not student.memberships.filter(program=program, role=ProgramMembership.Role.STUDENT).exists():
@@ -231,6 +233,7 @@ def enroll(user, offering: CourseOffering, student) -> Enrollment:
 def drop(user, enrollment: Enrollment) -> Enrollment:
     """Mark as dropped. The row and its grades stay (history),
     but loaders ignore dropped students."""
+    schedule_refresh(enrollment.offering_id)
     ensure_term_open(enrollment.offering)
     if enrollment.status == Enrollment.Status.DROPPED:
         return enrollment

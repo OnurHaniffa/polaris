@@ -17,6 +17,7 @@ from apps.core import audit
 from apps.core.jobs import enqueue_on_commit
 from apps.grading.models import Grade
 from apps.outcomes.models import Assessment, AssessmentLOWeight, LearningOutcome, LOPOWeight, Source
+from apps.scoring.tasks import schedule_refresh
 
 from .files import DOCX, JPEG, PDF, PNG, WEBP
 from .models import IngestionJob
@@ -136,6 +137,7 @@ def setup_snapshot(offering) -> dict:
 
 def apply_syllabus_job(user, job: IngestionJob, *, replace: bool = False) -> CourseOffering:
     with transaction.atomic():
+        schedule_refresh(job.offering_id)
         job = IngestionJob.objects.select_for_update().get(pk=job.pk)
         if job.status != IngestionJob.Status.READY:
             raise ValidationError("This upload was already applied or discarded.")

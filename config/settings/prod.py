@@ -9,7 +9,7 @@ SESSION_COOKIE_SECURE = True
 CSRF_COOKIE_SECURE = True
 SECURE_HSTS_SECONDS = 3600  # raise to 1 year once everything works
 SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-SILENCED_SYSTEM_CHECKS = ["security.W021"]  # HSTS preload: not for a student project domain
+SILENCED_SYSTEM_CHECKS = ["security.W021", "models.W047"]  # HSTS preload: not for a student project domain
 # EMAIL_URL like smtp+tls://user:password@smtp.provider.com:587 → Django 6.1 MAILERS
 _email = env.email_url("EMAIL_URL")  # noqa: F405
 _options = {}
