@@ -1,16 +1,17 @@
 from django.contrib.auth.decorators import login_required
 from django.http import Http404
 from django.shortcuts import get_object_or_404, render
+from django.views.decorators.http import require_GET
 
 from apps.accounts.decorators import require_offering_access, require_role
 from apps.accounts.models import User
 from apps.accounts.permissions import can_view_student, head_program_or_404
-from apps.catalog.models import Term
+from apps.catalog.models import ProgramOutcome, Term
 from apps.catalog.selectors import default_report_term
+from apps.scoring.aggregates import attainment_students as attainment_students_for
 
 from . import selectors
-from .forms import DepartmentFilterForm
-
+from .forms import AttainmentOptionsForm, DepartmentFilterForm
 
 def _student_for_head(request, user_id) -> User:
     student = get_object_or_404(User, pk=user_id)
@@ -67,3 +68,22 @@ def department(request):
     ctx = selectors.department_context(program, terms=terms, include_open_terms=include_open)
     ctx["form"] = form
     return render(request, "reports/department.html", ctx)
+
+@login_required
+@require_role("head")
+@require_GET
+def attainment_students(request, po_id):
+    program = head_program_or_404(request.user)
+    po = get_object_or_404(ProgramOutcome, pk=po_id, po_set__program=program)
+    terms, _include_open, _form = _selected_terms(request, program)
+    options = AttainmentOptionsForm(request.GET or None)
+    by, _target = options.values()
+    key = request.GET.get("key", "")
+    if not key:
+        raise Http404
+    rows = attainment_students_for(program, po=po, by=by, key=key, terms=terms)
+    users = User.objects.in_bulk([r.student_id for r in rows])
+    return render(request, "reports/attainment_students.html", {
+        "po": po, "key": key, "by": by, "threshold": program.attainment_threshold,
+        "rows": [(users[r.student_id], r) for r in rows],
+    })
