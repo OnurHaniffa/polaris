@@ -166,3 +166,28 @@ def test_query_count_does_not_grow_with_students(dept, django_assert_max_num_que
         grade(off, a, student(program, 2023), 50 + i)
     with django_assert_max_num_queries(20):
         attainment_matrix(program, by="cohort", terms=[term])
+
+
+def test_cohort_filter_counts_only_that_cohort(dept):
+    program, term, po1, _ = dept
+    off, a = one_assessment_course(program, term, po1)
+    grade(off, a, student(program, 2023), 80)
+    grade(off, a, student(program, 2024), 50)
+
+    everyone = attainment_matrix(program, by="term", terms=[term]).rows[0].cells[0]
+    only_2023 = attainment_matrix(program, by="term", terms=[term], cohort=2023).rows[0].cells[0]
+
+    assert (everyone.scored, everyone.attaining) == (2, 1)
+    assert (only_2023.scored, only_2023.attaining) == (1, 1)
+
+
+def test_attainment_students_respects_cohort(dept):
+    program, term, po1, _ = dept
+    off, a = one_assessment_course(program, term, po1)
+    s2023 = student(program, 2023)
+    grade(off, a, s2023, 80)
+    grade(off, a, student(program, 2024), 50)
+
+    rows = attainment_students(program, po=po1, by="term", key="2026S", terms=[term], cohort=2023)
+
+    assert [r.student_id for r in rows] == [s2023.pk]

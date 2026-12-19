@@ -473,9 +473,11 @@ class StudentPOScore:
     attains: bool
 
 
-def attainment_students(program, *, po, by: str, key: str, terms, threshold: Decimal | None = None) -> list[StudentPOScore]:
+def attainment_students(
+    program, *, po, by: str, key: str, terms, threshold: Decimal | None = None, cohort: int | None = None
+) -> list[StudentPOScore]:
     """The students behind one cell, lowest score first (the head's to-do list)."""
     threshold = program.attainment_threshold if threshold is None else threshold
-    _, scores = student_po_scores(program, by=by, terms=terms)
+    _, scores = student_po_scores(program, by=by, terms=terms, cohort=cohort)
     rows = [StudentPOScore(sid, s[po.pk], s[po.pk] >= threshold) for sid, s in scores.get(key, {}).items() if po.pk in s]
     return sorted(rows, key=lambda r: (r.score, r.student_id))
