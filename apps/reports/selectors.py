@@ -21,7 +21,7 @@ from apps.catalog.models import (
 from apps.catalog.selectors import po_set_for_student, setup_status
 from apps.grading.models import Grade
 from apps.outcomes.models import Assessment, AssessmentLOWeight, LearningOutcome, LOPOWeight
-from apps.scoring.aggregates import class_lo_summary, coverage_matrix, program_po_summary
+from apps.scoring.aggregates import attainment_matrix, class_lo_summary, coverage_matrix, program_po_summary
 from apps.scoring.engine import (
     ZERO,
     NodeScore,
@@ -309,43 +309,27 @@ def course_results_context(offering: CourseOffering) -> dict:
 
 def department_context(program: Program, *, terms, include_open_terms: bool, cohort=None) -> dict:
     terms = list(terms)
-    selected = max(terms, key=lambda t: t.starts_on) if terms else None
-    summaries = program_po_summary(program, terms=terms, include_open_terms=include_open_terms, cohort=cohort)
-
-    offerings = []
-    if selected is not None:
-        qs = (
-            CourseOffering.objects.filter(term=selected, course__program=program)
-            .select_related("course", "term")
-            .prefetch_related("instructors")
-            .order_by("course__code", "section")
+    current = completion_term()
+    completion = completion_rows(program, current) if current else []
+    try:
+        attainment = attainment_matrix(
+            program,
+            by="term" if cohort else "cohort",
+            terms=terms,
+            threshold=program.attainment_threshold,
+            cohort=cohort,
         )
-        offerings = [(o, setup_status(o)) for o in qs]
-
-    open_terms_in_range = [t for t in terms if t.status != Term.Status.CLOSED]
-    if selected is None:
-        scope = "No terms yet."
-    elif include_open_terms:
-        scope = f"All terms up to {selected.name}, including courses still in progress."
-    elif open_terms_in_range:
-        names = ", ".join(t.name for t in open_terms_in_range)
-        scope = (
-            f"Closed terms up to {selected.name}. {names} "
-            f"{'is' if len(open_terms_in_range) == 1 else 'are'} still open and not counted."
-        )
-    else:
-        scope = f"Closed terms up to {selected.name}."
-
+    except ProgramOutcomeSet.DoesNotExist:
+        attainment = None
     return {
         "program": program,
         "threshold": program.attainment_threshold,
-        "summaries": summaries,
-        "selected_term": selected,
-        "include_open_terms": include_open_terms,
-        "scope_label": scope,
-        "offerings": offerings,
-        "complete_count": sum(1 for _o, s in offerings if s.is_complete),
+        "summaries": program_po_summary(program, terms=terms, include_open_terms=include_open_terms, cohort=cohort),
         "coverage": coverage_matrix(program, terms=terms),
+        "completion_term": current,
+        "completion": completion,
+        "completion_done": sum(1 for r in completion if r.fully_published),
+        "attainment": attainment,
     }
 
 
