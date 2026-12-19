@@ -155,7 +155,7 @@ class POSummary:
         return Decimal(self.n_attaining) / Decimal(self.n_evidence)
 
 
-def program_po_summary(program, *, terms, include_open_terms, cohort=None) -> list[POSummary]:
+def program_po_summary(program, *, terms, include_open_terms, cohort: int | None = None) -> list[POSummary]:
     """Programın aktif PO setindeki her PO için, `terms` içindeki en son döneme kadar
     öğrencilerin kümülatif PO puanlarının ortalaması."""
     terms = list(terms)
@@ -323,3 +323,149 @@ def coverage_matrix(program, *, terms) -> CoverageMatrix:
         totals.append(CoverageTotal(po=po, value=value, course_count=count, flags=_flags(value, count)))
 
     return CoverageMatrix(pos=pos, rows=tuple(rows), totals=tuple(totals), max_cell=max_cell)
+
+# --- S6-05: PO attainment ---------------------------------------------------
+
+BY_COHORT = "cohort"
+BY_TERM = "term"
+
+
+@dataclass(frozen=True)
+class AttainmentCell:
+    scored: int                    # students with a score for this PO in this column
+    attaining: int                 # of those, score >= threshold
+    key: str = ""                  # the column's key, so the template can build drill-down links
+    label: str = ""                # the column's label, for screen-reader text
+
+    @property
+    def rate(self) -> Decimal | None:
+        """0..1, or None when nobody has evidence (P12)."""
+        return None if self.scored == 0 else Decimal(self.attaining) / Decimal(self.scored)
+
+
+@dataclass(frozen=True)
+class AttainmentColumn:
+    key: str                       # "2023" or a term code like "2026F"
+    label: str
+
+
+@dataclass(frozen=True)
+class AttainmentRow:
+    po: object                     # catalog.ProgramOutcome
+    cells: tuple[AttainmentCell, ...]
+
+
+@dataclass(frozen=True)
+class AttainmentMatrix:
+    by: str
+    threshold: Decimal
+    columns: tuple[AttainmentColumn, ...]
+    rows: tuple[AttainmentRow, ...]
+
+    def chart_data(self, target: Decimal) -> dict:
+        """Plain dict for json_script → Chart.js. Rates as percentages with 1 decimal.
+        float only here, at the JSON boundary: the chart is not a place where scores are computed."""
+        return {
+            "labels": [f"PO {r.po.number}" for r in self.rows],
+            "datasets": [{
+                "label": col.label,
+                "data": [None if r.cells[i].rate is None
+                         else float((r.cells[i].rate * 100).quantize(Decimal("0.1")))
+                         for r in self.rows],
+            } for i, col in enumerate(self.columns)],
+            "target": float(target),
+        }
+
+
+def _po_set_ids_by_cohort(program) -> callable:
+    """P13 in memory: cohort_year -> set of PO ids the student is measured on."""
+    sets = list(program.po_sets.prefetch_related("outcomes").order_by("-effective_from_year"))
+    ids = {s.pk: {po.pk for po in s.outcomes.all()} for s in sets}
+
+    def for_cohort(cohort_year: int) -> set[int]:
+        for s in sets:
+            if s.effective_from_year <= cohort_year:
+                return ids[s.pk]
+        return ids[sets[-1].pk] if sets else set()     # admitted before the first recorded set
+    return for_cohort
+
+
+def student_po_scores(program, *, by: str, terms, cohort: int | None = None
+                      ) -> tuple[list[AttainmentColumn], dict[str, dict[int, dict[int, Decimal]]]]:
+    """Per column, per student, the PO scores that count (P4, P9, P13 applied).
+    Returns (columns, {column_key: {student_id: {po_id: score}}})."""
+    if by not in (BY_COHORT, BY_TERM):
+        raise ValueError(f"by must be {BY_COHORT!r} or {BY_TERM!r}")
+    terms = sorted(terms, key=lambda t: t.starts_on)
+    cohorts = dict(ProgramMembership.objects
+                   .filter(program=program, role=ProgramMembership.Role.STUDENT)
+                   .values_list("user_id", "cohort_year"))
+    if cohort is not None:
+        cohorts = {uid: c for uid, c in cohorts.items() if c == cohort}
+    allowed_pos = _po_set_ids_by_cohort(program)
+
+    offerings = list(CourseOffering.objects.filter(course__program=program, term__in=terms)
+                     .select_related("term", "course"))
+    student_of = dict(Enrollment.objects
+                      .filter(offering__in=offerings, status=Enrollment.Status.ENROLLED)
+                      .values_list("id", "student_id"))
+
+    # (student_id, column_key) -> {course_id: (term.starts_on, offering_id, inputs)}
+    grouped: dict[tuple[int, str], dict[int, tuple]] = defaultdict(dict)
+    for off in offerings:
+        for enrollment_id, inputs in load_offering_inputs(off).items():
+            sid = student_of.get(enrollment_id)
+            if sid not in cohorts:
+                continue
+            key = str(cohorts[sid]) if by == BY_COHORT else off.term.code
+            attempt = (off.term.starts_on, off.pk, inputs)
+            current = grouped[(sid, key)].get(off.course_id)
+            if current is None or attempt[:2] > current[:2]:      # P9: latest attempt wins
+                grouped[(sid, key)][off.course_id] = attempt
+
+    scores: dict[str, dict[int, dict[int, Decimal]]] = defaultdict(dict)
+    for (sid, key), by_course in grouped.items():
+        profile = compute_student_profile(a[2] for a in by_course.values())
+        allowed = allowed_pos(cohorts[sid])
+        scores[key][sid] = {po_id: ns.score for po_id, ns in profile.po_scores.items()
+                            if ns.score is not None and po_id in allowed}
+
+    if by == BY_COHORT:
+        columns = [AttainmentColumn(str(c), str(c)) for c in sorted(set(cohorts.values()))]
+    else:
+        columns = [AttainmentColumn(t.code, t.name) for t in terms]
+    return columns, scores
+
+
+def attainment_matrix(program, *, by: str, terms, threshold: Decimal | None = None,
+                      cohort: int | None = None) -> AttainmentMatrix:
+    threshold = program.attainment_threshold if threshold is None else threshold
+    columns, scores = student_po_scores(program, by=by, terms=terms, cohort=cohort)
+    pos = list(active_po_set(program).outcomes.order_by("number"))
+    rows = []
+    for po in pos:
+        cells = []
+        for col in columns:
+            values = [s[po.pk] for s in scores.get(col.key, {}).values() if po.pk in s]
+            cells.append(AttainmentCell(scored=len(values),
+                                        attaining=sum(1 for v in values if v >= threshold),
+                                        key=col.key, label=col.label))
+        rows.append(AttainmentRow(po=po, cells=tuple(cells)))
+    return AttainmentMatrix(by=by, threshold=threshold, columns=tuple(columns), rows=tuple(rows))
+
+
+@dataclass(frozen=True)
+class StudentPOScore:
+    student_id: int
+    score: Decimal
+    attains: bool
+
+
+def attainment_students(program, *, po, by: str, key: str, terms,
+                        threshold: Decimal | None = None) -> list[StudentPOScore]:
+    """The students behind one cell, lowest score first (the head's to-do list)."""
+    threshold = program.attainment_threshold if threshold is None else threshold
+    _, scores = student_po_scores(program, by=by, terms=terms)
+    rows = [StudentPOScore(sid, s[po.pk], s[po.pk] >= threshold)
+            for sid, s in scores.get(key, {}).items() if po.pk in s]
+    return sorted(rows, key=lambda r: (r.score, r.student_id))
