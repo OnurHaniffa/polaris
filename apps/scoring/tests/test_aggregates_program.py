@@ -4,8 +4,9 @@ from types import SimpleNamespace
 
 import pytest
 
+from apps.accounts.models import ProgramMembership
 from apps.catalog.models import ProgramOutcomeSet, Term
-from apps.core.tests.factories import ProgramOutcomeFactory, TermFactory
+from apps.core.tests.factories import MembershipFactory, ProgramOutcomeFactory, TermFactory, UserFactory
 from apps.core.tests.scenarios import one_lo_class
 from apps.scoring.aggregates import program_po_summary
 from apps.scoring.engine import display
@@ -91,3 +92,19 @@ def test_program_without_active_po_set_gives_no_rows(dept):
     ProgramOutcomeSet.objects.filter(program=dept.program).update(is_active=False)
     rows = program_po_summary(dept.program, terms=[dept.spring], include_open_terms=False)
     assert rows == []
+
+
+def test_cohort_filter_counts_only_that_cohort(dept):
+    program = dept.program
+    old, new = UserFactory(), UserFactory()
+    MembershipFactory(user=old, program=program, role=ProgramMembership.Role.STUDENT, cohort_year=2023)
+    MembershipFactory(user=new, program=program, role=ProgramMembership.Role.STUDENT, cohort_year=2024)
+    other = one_lo_class(students_scores=[(old, 90), (new, 30)], term=dept.spring, po=dept.po)
+
+    everyone = _for(program_po_summary(program, terms=[dept.spring], include_open_terms=False), dept.po)
+    only_2023 = _for(program_po_summary(program, terms=[dept.spring], include_open_terms=False, cohort=2023), dept.po)
+
+    assert other.program == program
+    assert everyone.n_evidence == 5  # fixture'daki 3 öğrenci + 2 yeni
+    assert (only_2023.n_evidence, only_2023.n_attaining) == (1, 1)
+    assert only_2023.mean == Decimal("90")
