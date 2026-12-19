@@ -11,6 +11,7 @@ from apps.catalog.selectors import default_report_term
 from apps.scoring.aggregates import attainment_students as attainment_students_for
 
 from . import selectors
+from .filters import DashboardFilterForm
 from .forms import AttainmentOptionsForm, DepartmentFilterForm
 
 
@@ -65,10 +66,17 @@ def _selected_terms(request, program):
 @require_role("head")
 def department(request):
     program = head_program_or_404(request.user)
-    terms, include_open, form = _selected_terms(request, program)
-    ctx = selectors.department_context(program, terms=terms, include_open_terms=include_open)
-    ctx["form"] = form
-    return render(request, "reports/department.html", ctx)
+    form = DashboardFilterForm(request.GET, program=program)
+    filters = form.filters()
+    ctx = selectors.department_context(
+        program,
+        terms=filters.terms,
+        include_open_terms=not filters.closed_only,
+        cohort=filters.cohort,
+    )
+    ctx |= {"form": form, "filters": filters}
+    template = "reports/department.html#dashboard_body" if request.htmx else "reports/department.html"
+    return render(request, template, ctx)
 
 
 @login_required
