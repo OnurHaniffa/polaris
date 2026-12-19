@@ -19,7 +19,7 @@ from apps.catalog.models import (
 from apps.catalog.selectors import po_set_for_student, setup_status
 from apps.grading.models import Grade
 from apps.outcomes.models import Assessment, LearningOutcome
-from apps.scoring.aggregates import class_lo_summary, program_po_summary
+from apps.scoring.aggregates import class_lo_summary, coverage_matrix, program_po_summary
 from apps.scoring.engine import (
     ZERO,
     NodeScore,
@@ -343,4 +343,5 @@ def department_context(program: Program, *, terms, include_open_terms: bool, coh
         "scope_label": scope,
         "offerings": offerings,
         "complete_count": sum(1 for _o, s in offerings if s.is_complete),
+        "coverage": coverage_matrix(program, terms=terms),
     }

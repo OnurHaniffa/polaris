@@ -7,9 +7,12 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.db.models import Sum
+
 from apps.accounts.models import ProgramMembership, User
-from apps.catalog.models import Enrollment, ProgramOutcome, ProgramOutcomeSet
+from apps.catalog.models import Course, CourseOffering, Enrollment, ProgramOutcome, ProgramOutcomeSet
 from apps.catalog.selectors import active_po_set
+from apps.outcomes.models import LOPOWeight
 
 from .engine import ZERO, NodeScore, compute_student_profile
 from .loaders import load_offering_inputs, load_student_inputs
@@ -192,3 +195,113 @@ def program_po_summary(program, *, terms, include_open_terms, cohort=None) -> li
         )
         for po in pos
     ]
+
+
+MIN_PO_COVERAGE = 6  # a PO whose column total is below this is "under-covered" (see S7-01 notes)
+
+
+@dataclass(frozen=True)
+class CoverageCell:
+    po_id: int
+    value: int  # Σ LO→PO weight of this course for this PO; 0 = no link
+    level: int  # 0..4, colour step relative to the largest cell in the table
+
+
+@dataclass(frozen=True)
+class CoverageTotal:
+    po: ProgramOutcome
+    value: int
+    course_count: int
+    flags: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class CoverageRow:
+    course: Course
+    offering: CourseOffering
+    cells: tuple[CoverageCell, ...]  # in PO order, one per PO
+    total: int
+
+
+@dataclass(frozen=True)
+class CoverageMatrix:
+    pos: tuple[ProgramOutcome, ...]
+    rows: tuple[CoverageRow, ...]
+    totals: tuple[CoverageTotal, ...]  # in PO order
+    max_cell: int
+
+    @property
+    def flagged(self) -> list[CoverageTotal]:
+        return [t for t in self.totals if t.flags]
+
+
+def _level(value: int, max_cell: int) -> int:
+    if value <= 0 or max_cell <= 0:
+        return 0
+    # ceil(value / max_cell * 4) with integers only: 1..4
+    return min(4, (value * 4 + max_cell - 1) // max_cell)
+
+
+def _flags(value: int, course_count: int) -> tuple[str, ...]:
+    if course_count == 0:
+        return ("Not covered by any course",)
+    flags = []
+    if course_count == 1:
+        flags.append("Only 1 course")
+    if value < MIN_PO_COVERAGE:
+        flags.append(f"Under-covered (total {value}, below {MIN_PO_COVERAGE})")
+    return tuple(flags)
+
+
+def coverage_matrix(program, *, terms) -> CoverageMatrix:
+    """Course × PO table of summed LO→PO weights, from the latest offering of each course
+    within `terms`. Mapping data only: no grades, no engine."""
+    try:
+        po_set = active_po_set(program)
+    except ProgramOutcomeSet.DoesNotExist:
+        return CoverageMatrix(pos=(), rows=(), totals=(), max_cell=0)
+    pos = tuple(po_set.outcomes.all())
+
+    offerings = (
+        CourseOffering.objects.filter(course__program=program, term__in=terms)
+        .select_related("course", "term")
+        .order_by("course__code", "-term__starts_on", "section")
+    )
+    latest: dict[int, CourseOffering] = {}
+    for off in offerings:
+        latest.setdefault(off.course_id, off)  # first one per course = newest term, section "1"
+
+    sums = (
+        LOPOWeight.objects.filter(
+            learning_outcome__offering__in=list(latest.values()),
+            program_outcome__po_set=po_set,
+        )
+        .values("learning_outcome__offering_id", "program_outcome_id")
+        .annotate(total=Sum("weight"))
+        .order_by()
+    )
+    by_offering: dict[int, dict[int, int]] = {}
+    for row in sums:
+        by_offering.setdefault(row["learning_outcome__offering_id"], {})[row["program_outcome_id"]] = row["total"]
+
+    max_cell = max((v for cells in by_offering.values() for v in cells.values()), default=0)
+
+    rows = []
+    for off in latest.values():
+        cells = by_offering.get(off.id, {})
+        rows.append(
+            CoverageRow(
+                course=off.course,
+                offering=off,
+                cells=tuple(CoverageCell(po.id, cells.get(po.id, 0), _level(cells.get(po.id, 0), max_cell)) for po in pos),
+                total=sum(cells.values()),
+            )
+        )
+
+    totals = []
+    for po in pos:
+        value = sum(by_offering.get(off.id, {}).get(po.id, 0) for off in latest.values())
+        count = sum(1 for off in latest.values() if by_offering.get(off.id, {}).get(po.id, 0) > 0)
+        totals.append(CoverageTotal(po=po, value=value, course_count=count, flags=_flags(value, count)))
+
+    return CoverageMatrix(pos=pos, rows=tuple(rows), totals=tuple(totals), max_cell=max_cell)
