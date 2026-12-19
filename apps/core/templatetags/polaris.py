@@ -62,6 +62,7 @@ def query_transform(context, **changes):
             params[key] = value
     return "?" + params.urlencode()
 
+
 @register.filter
 def get_item(mapping, key):
     """{{ some_dict|get_item:key }}. Returns None for a missing key."""

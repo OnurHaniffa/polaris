@@ -203,6 +203,6 @@ def test_cohort_filter_counts_only_that_cohorts_students(dept):
     only_2023 = attainment_matrix(program, by="term", terms=[term], cohort=2023)
 
     assert sum(c.scored for c in everyone.rows[0].cells) == 2
-    assert len(only_2023.rows[0].cells) == 1          # one term column
-    assert only_2023.rows[0].cells[0].scored == 1     # the 2024 student is excluded
-    assert only_2023.rows[0].cells[0].attaining == 1   # 80 >= threshold 60
+    assert len(only_2023.rows[0].cells) == 1  # one term column
+    assert only_2023.rows[0].cells[0].scored == 1  # the 2024 student is excluded
+    assert only_2023.rows[0].cells[0].attaining == 1  # 80 >= threshold 60
