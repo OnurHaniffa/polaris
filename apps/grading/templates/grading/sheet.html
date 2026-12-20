@@ -47,6 +47,8 @@
 
 {% partialdef cell %}
 <td id="cell-{{ cell.assessment.id }}-{{ cell.enrollment.id }}"
+    class="grade-cell{% if cell.has_unpublished_change %} has-draft{% endif %}{% if cell.is_excused %} is-excused{% endif %}"
+    data-history-url="{% url 'grading:cell_history' offering_id=offering.id assessment_id=cell.assessment.id enrollment_id=cell.enrollment.id %}">
     class="grade-cell{% if cell.has_unpublished_change %} has-draft{% endif %}{% if cell.is_excused %} is-excused{% endif %}">
   <input type="text" inputmode="decimal" autocomplete="off" spellcheck="false"
          id="g-{{ cell.assessment.id }}-{{ cell.enrollment.id }}"
@@ -74,6 +76,7 @@
   </div>
 </div>
 {% block content %}
+<p class="small text-body-secondary">Right-click a cell (or press Shift+F10) to see its history.</p>
 {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
   <p class="text-body-secondary mb-0">{{ sheet.rows|length }} student{{ sheet.rows|length|pluralize }}</p>

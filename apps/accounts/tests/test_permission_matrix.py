@@ -359,6 +359,8 @@ ROWS: list[Row] = [
     # S2-06: grade sheet. An empty POST is a blank cell: nothing saved, the cell comes back.
     *offering_rows("grading:sheet", "GET", offering_kwargs, READ_OFFERING, READ_OFFERING),
     *offering_rows("grading:cell", "POST", _grade_cell),
+    *offering_rows("grading:cell", "POST", _grade_cell),
+    *offering_rows("grading:cell_history", "GET", _grade_cell, READ_OFFERING, READ_OFFERING),
     *offering_rows("grading:publish", "GET", _with_assessment),
     *offering_rows("grading:unpublish", "GET", _with_assessment),
     *offering_rows("grading:upload", "GET", offering_kwargs),
@@ -406,6 +408,10 @@ ROWS: list[Row] = [
     Row("reports:course_export", "POST", COURSE_EXPORT, _export_kwargs("closed_offering"), "closed"),
     Row("reports:department_export", "POST", DEPARTMENT_EXPORT, lambda world: {"fmt": "pdf"}),
     Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
+    Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
+    # S7-05: audit history
+    *offering_rows("reports:history", "GET", offering_kwargs, READ_OFFERING, READ_OFFERING),
+    Row("reports:department_history", "GET", DEPARTMENT),
 ]
 
 

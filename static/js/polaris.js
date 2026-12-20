@@ -280,3 +280,13 @@ Polaris.poBarChart = function (canvasId, dataId) {
   }
   document.addEventListener("DOMContentLoaded", function () { initDropzones(document); });
 })();
+
+
+/* ---- S7-05 grade cell history ---- */
+document.addEventListener("contextmenu", (event) => {
+  const cell = event.target.closest("[data-history-url]");
+  if (!cell || !window.htmx) return;
+  event.preventDefault();
+  htmx.ajax("GET", cell.dataset.historyUrl, { target: "#sheet-modal-content", swap: "innerHTML" })
+    .then(() => bootstrap.Modal.getOrCreateInstance(document.getElementById("sheet-modal")).show());
+});

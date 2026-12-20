@@ -1,0 +1,21 @@
+{# Rendered into the shared modal (#modal-content) #}
+<div class="modal-header">
+  <h2 class="modal-title h5">History · {{ enrollment.student.get_full_name }} · {{ assessment.name }}</h2>
+  <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+</div>
+<div class="modal-body">
+  {% if rows %}
+    <ol class="list-unstyled mb-0">
+      {% for row in rows %}
+        <li class="mb-2">
+          <div><strong>{{ row.label }}</strong> <span class="small text-body-secondary">by {{ row.event.actor.get_full_name|default:"System" }}, {{ row.event.created_at|date:"j M Y H:i" }}</span></div>
+          {% for c in row.changes %}<div class="small">{{ c.field }}: <del>{{ c.before }}</del> → <strong>{{ c.after }}</strong></div>{% endfor %}
+          {% if row.summary %}<div class="small text-body-secondary">{{ row.summary }}</div>{% endif %}
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="mb-0 text-body-secondary">No changes recorded for this grade yet.</p>
+  {% endif %}
+</div>
+<div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button></div>
