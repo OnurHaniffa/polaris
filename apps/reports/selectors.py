@@ -8,6 +8,7 @@ from decimal import Decimal
 from django.db.models import Count, Exists, IntegerField, OuterRef, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.http import Http404
+from django.shortcuts import get_object_or_404
 
 from apps.accounts.models import ProgramMembership, User
 from apps.catalog.models import (
@@ -33,6 +34,7 @@ from apps.scoring.engine import (
 from apps.scoring.loaders import load_offering_inputs, load_student_inputs
 
 from .charts import profile_payload
+from .models import ExportJob
 from .summary import plain_language_summary
 
 NO_EVIDENCE = NodeScore(score=None, coverage=ZERO)
@@ -406,3 +408,8 @@ def completion_rows(program: Program, term: Term) -> list[CompletionRow]:
         )
         for o in offerings
     ]
+
+
+def export_for_user(user, export_id) -> ExportJob:
+    """Only the person who asked for an export may see or download it (404 for anyone else)."""
+    return get_object_or_404(ExportJob, pk=export_id, created_by=user)

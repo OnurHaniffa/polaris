@@ -92,10 +92,11 @@
 
   {% partial completion %}
 
-  <div class="d-flex gap-2 mb-4" id="export-area">
-    {# S7-03 fills this with the export buttons #}
+    <div class="mb-4" id="export-area">
+    {% url 'reports:department_export' fmt='pdf' as pdf_url %}
+    {% url 'reports:department_export' fmt='xlsx' as xlsx_url %}
+    {% include "reports/includes/export_buttons.html" with pdf_url=pdf_url xlsx_url=xlsx_url params=filters.to_params %}
   </div>
-</div>
 {% endpartialdef %}
 
 {% partialdef attainment %}

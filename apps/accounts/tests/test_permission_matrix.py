@@ -276,6 +276,30 @@ def _enrollment_job(world: World) -> dict:
 # Preview: CSE head and admin only. Confirm redirects (back to the enrollments page).
 ENROLLMENT_JOB_CONFIRM = {**CSE_OBJECT, "head": 302, "admin": 302}
 
+
+def _export_job(world: World) -> dict:
+    """A pending course export owned by the instructor (S7-03). Only its creator may open it."""
+    from apps.reports.models import ExportJob
+
+    job = ExportJob.objects.create(
+        kind=ExportJob.Kind.COURSE,
+        fmt=ExportJob.Format.PDF,
+        offering=world.open_offering,
+        created_by=world.users["instructor"],
+    )
+    return {"export_id": job.pk}
+
+
+def _export_kwargs(attr: str) -> Callable[[World], dict]:
+    return lambda world: {**offering_kwargs(attr)(world), "fmt": "pdf"}
+
+
+# A successful POST redirects to the export's status page.
+COURSE_EXPORT = {**READ_OFFERING, "instructor": 302, "head": 302, "admin": 302}
+DEPARTMENT_EXPORT = {**DEPARTMENT, "head": 302, "other_head": 302, "admin": 302}
+EXPORT_OWNER_ONLY = {**NOWHERE, "anonymous": 302, "instructor": 200}
+
+
 ROWS: list[Row] = [
     Row("healthz", "GET", PUBLIC),
     Row("home", "GET", HOME),
@@ -378,6 +402,10 @@ ROWS: list[Row] = [
     Row("reports:department", "GET", DEPARTMENT),
     Row("reports:results", "GET", READ_OFFERING, offering_kwargs("open_offering"), "open"),
     Row("reports:results", "GET", READ_OFFERING, offering_kwargs("closed_offering"), "closed"),
+    Row("reports:course_export", "POST", COURSE_EXPORT, _export_kwargs("open_offering"), "open"),
+    Row("reports:course_export", "POST", COURSE_EXPORT, _export_kwargs("closed_offering"), "closed"),
+    Row("reports:department_export", "POST", DEPARTMENT_EXPORT, lambda world: {"fmt": "pdf"}),
+    Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
 ]
 
 
