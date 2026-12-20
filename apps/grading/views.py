@@ -13,6 +13,8 @@ from apps.catalog.models import Enrollment
 from apps.core.navigation import offering_tabs
 from apps.ingestion.models import IngestionJob
 from apps.outcomes.models import Assessment
+from apps.reports.history import describe_events
+from apps.reports.selectors import grade_history
 
 from . import selectors, services
 from .forms import ColumnMappingForm, GradeUploadForm, PublishForm, UnpublishForm
@@ -257,3 +259,12 @@ def upload_confirm(request, *, offering, perms_for, job_id, **_):
         "Nothing is published yet: publish each assessment when you're ready.",
     )
     return redirect("grading:sheet", offering_id=offering.pk)
+
+
+@login_required
+@require_offering_access()
+def cell_history(request, assessment_id, enrollment_id, *, offering, perms_for, **_):
+    assessment = get_object_or_404(Assessment, pk=assessment_id, offering=offering)
+    enrollment = get_object_or_404(Enrollment.objects.select_related("student"), pk=enrollment_id, offering=offering)
+    rows = describe_events(grade_history(request.user, assessment, enrollment))
+    return render(request, "grading/cell_history.html", {"assessment": assessment, "enrollment": enrollment, "rows": rows})

@@ -5,12 +5,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
-from django.db.models import Count, Exists, IntegerField, OuterRef, Subquery, Value
+from django.db.models import Count, Exists, IntegerField, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 
 from apps.accounts.models import ProgramMembership, User
+from apps.accounts.permissions import can_view_offering, is_head
 from apps.catalog.models import (
     CourseOffering,
     Enrollment,
@@ -20,6 +21,7 @@ from apps.catalog.models import (
     Term,
 )
 from apps.catalog.selectors import po_set_for_student, setup_status
+from apps.core.models import AuditEvent
 from apps.grading.models import Grade
 from apps.outcomes.models import Assessment, AssessmentLOWeight, LearningOutcome, LOPOWeight
 from apps.scoring.aggregates import attainment_matrix, class_lo_summary, coverage_matrix, program_po_summary
@@ -34,6 +36,7 @@ from apps.scoring.engine import (
 from apps.scoring.loaders import load_offering_inputs, load_student_inputs
 
 from .charts import profile_payload
+from .history import kind_filter
 from .models import ExportJob
 from .summary import plain_language_summary
 
@@ -413,3 +416,36 @@ def completion_rows(program: Program, term: Term) -> list[CompletionRow]:
 def export_for_user(user, export_id) -> ExportJob:
     """Only the person who asked for an export may see or download it (404 for anyone else)."""
     return get_object_or_404(ExportJob, pk=export_id, created_by=user)
+
+
+def history_events(user, *, offering=None, program=None, kind=None, actor=None):
+    """Audit events this user may see, newest first. Scoped to one offering or one program."""
+    qs = AuditEvent.objects.select_related("actor", "offering__course", "offering__term").order_by("-created_at", "-id")
+    if offering is not None:
+        if not can_view_offering(user, offering):
+            return qs.none()
+        qs = qs.filter(offering=offering)
+    elif program is not None:
+        if not (user.is_superuser or is_head(user, program)):
+            return qs.none()
+        # Events without an offering (terms, POs, catalog) belong to the program while there is
+        # only one. T2.6 must narrow this when a second program arrives.
+        qs = qs.filter(Q(offering__course__program=program) | Q(offering__isnull=True))
+    else:
+        return qs.none()
+    if kind:
+        qs = qs.filter(kind_filter(kind))
+    if actor:
+        qs = qs.filter(actor_id=actor)
+    return qs
+
+
+def grade_history(user, assessment, enrollment):
+    """One grade cell's story, oldest first: its own events plus publishes of its assessment."""
+    if not can_view_offering(user, assessment.offering):
+        return AuditEvent.objects.none()
+    q = Q(entity_type="assessment", entity_id=assessment.pk, action__in=["assessment.publish", "assessment.unpublish"])
+    grade = Grade.objects.filter(assessment=assessment, enrollment=enrollment).only("pk").first()
+    if grade is not None:
+        q |= Q(entity_type="grade", entity_id=grade.pk)
+    return AuditEvent.objects.filter(q).select_related("actor", "offering__course").order_by("created_at", "id")

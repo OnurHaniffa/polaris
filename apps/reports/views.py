@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from django.contrib.auth.decorators import login_required
+from django.core.paginator import Paginator
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_GET, require_POST
@@ -14,8 +15,10 @@ from apps.scoring.aggregates import attainment_students as attainment_students_f
 
 from . import selectors
 from .filters import DashboardFilterForm
-from .forms import AttainmentOptionsForm, DepartmentFilterForm
+from .forms import AttainmentOptionsForm, DepartmentFilterForm, HistoryFilterForm
+from .history import describe_events
 from .models import ExportJob
+from .selectors import history_events
 from .services import request_export
 
 
@@ -149,3 +152,33 @@ def _export_started(request, job):
     if request.htmx:
         return render(request, "reports/export_status.html#status", {"export": job})
     return redirect("reports:export_status", export_id=job.pk)
+
+
+HISTORY_PAGE_SIZE = 50
+
+
+def _history_response(request, context, scope_kwargs):
+    base = history_events(request.user, **scope_kwargs)
+    form = HistoryFilterForm(request.GET or None, events=base)
+    events = history_events(request.user, **scope_kwargs, **form.values())
+    page = Paginator(events, HISTORY_PAGE_SIZE).get_page(request.GET.get("page"))
+    context |= {"form": form, "page": page, "rows": describe_events(page.object_list)}
+    template = "reports/history.html#timeline" if request.htmx else "reports/history.html"
+    return render(request, template, context)
+
+
+@login_required
+@require_offering_access()
+def offering_history(request, *, offering, perms_for, **_):
+    return _history_response(
+        request,
+        {"offering": offering, "perms_for": perms_for, "title": f"History · {offering.course.code} {offering.term.name}"},
+        {"offering": offering},
+    )
+
+
+@login_required
+@require_role("head")
+def department_history(request):
+    program = head_program_or_404(request.user)
+    return _history_response(request, {"offering": None, "title": f"History · {program.code} department"}, {"program": program})
