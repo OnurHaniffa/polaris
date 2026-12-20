@@ -4,6 +4,7 @@ from environment variables (read from .env locally), never from this file."""
 from pathlib import Path
 
 import environ
+from celery.schedules import crontab
 
 # settings/ → config/ → repo root: three .parent calls, not two as in the generated file
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -97,6 +98,13 @@ CELERY_TASK_REJECT_ON_WORKER_LOST = True  # with ACKS_LATE: a killed worker's ta
 CELERY_TASK_IGNORE_RESULT = True  # no result backend; job state lives in our own tables
 CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True  # the worker waits for Redis instead of crashing at boot
 CELERY_TIMEZONE = "Europe/Istanbul"
+CELERY_TIMEZONE = "Europe/Istanbul"
+CELERY_BEAT_SCHEDULE = {
+    "delete-old-exports": {
+        "task": "apps.reports.tasks.purge_old_exports",
+        "schedule": crontab(hour=3, minute=15),  # after the 03:00 database backup
+    },
+}
 USE_SCORE_SNAPSHOTS = env.bool("USE_SCORE_SNAPSHOTS", default=True)  # T2.3: dashboards read the precomputed tables
 
 LANGUAGE_CODE = "en-us"
