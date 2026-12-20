@@ -5,7 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from django.db.models import Count, Exists, IntegerField, OuterRef, Subquery, Value
+from django.db.models.functions import Coalesce
 from django.http import Http404
+from django.shortcuts import get_object_or_404
 
 from apps.accounts.models import ProgramMembership, User
 from apps.catalog.models import (
@@ -18,8 +21,8 @@ from apps.catalog.models import (
 )
 from apps.catalog.selectors import po_set_for_student, setup_status
 from apps.grading.models import Grade
-from apps.outcomes.models import Assessment, LearningOutcome
-from apps.scoring.aggregates import class_lo_summary, coverage_matrix, program_po_summary
+from apps.outcomes.models import Assessment, AssessmentLOWeight, LearningOutcome, LOPOWeight
+from apps.scoring.aggregates import attainment_matrix, class_lo_summary, coverage_matrix, program_po_summary
 from apps.scoring.engine import (
     ZERO,
     NodeScore,
@@ -31,6 +34,7 @@ from apps.scoring.engine import (
 from apps.scoring.loaders import load_offering_inputs, load_student_inputs
 
 from .charts import profile_payload
+from .models import ExportJob
 from .summary import plain_language_summary
 
 NO_EVIDENCE = NodeScore(score=None, coverage=ZERO)
@@ -307,41 +311,105 @@ def course_results_context(offering: CourseOffering) -> dict:
 
 def department_context(program: Program, *, terms, include_open_terms: bool, cohort=None) -> dict:
     terms = list(terms)
-    selected = max(terms, key=lambda t: t.starts_on) if terms else None
-    summaries = program_po_summary(program, terms=terms, include_open_terms=include_open_terms, cohort=cohort)
-
-    offerings = []
-    if selected is not None:
-        qs = (
-            CourseOffering.objects.filter(term=selected, course__program=program)
-            .select_related("course", "term")
-            .prefetch_related("instructors")
-            .order_by("course__code", "section")
+    current = completion_term()
+    completion = completion_rows(program, current) if current else []
+    try:
+        attainment = attainment_matrix(
+            program,
+            by="term" if cohort else "cohort",
+            terms=terms,
+            threshold=program.attainment_threshold,
+            cohort=cohort,
         )
-        offerings = [(o, setup_status(o)) for o in qs]
-
-    open_terms_in_range = [t for t in terms if t.status != Term.Status.CLOSED]
-    if selected is None:
-        scope = "No terms yet."
-    elif include_open_terms:
-        scope = f"All terms up to {selected.name}, including courses still in progress."
-    elif open_terms_in_range:
-        names = ", ".join(t.name for t in open_terms_in_range)
-        scope = (
-            f"Closed terms up to {selected.name}. {names} "
-            f"{'is' if len(open_terms_in_range) == 1 else 'are'} still open and not counted."
-        )
-    else:
-        scope = f"Closed terms up to {selected.name}."
-
+    except ProgramOutcomeSet.DoesNotExist:
+        attainment = None
     return {
         "program": program,
         "threshold": program.attainment_threshold,
-        "summaries": summaries,
-        "selected_term": selected,
-        "include_open_terms": include_open_terms,
-        "scope_label": scope,
-        "offerings": offerings,
-        "complete_count": sum(1 for _o, s in offerings if s.is_complete),
+        "summaries": program_po_summary(program, terms=terms, include_open_terms=include_open_terms, cohort=cohort),
         "coverage": coverage_matrix(program, terms=terms),
+        "completion_term": current,
+        "completion": completion,
+        "completion_done": sum(1 for r in completion if r.fully_published),
+        "attainment": attainment,
     }
+
+
+def completion_term() -> Term | None:
+    """The term instructors are working in now: the newest open term, else the newest term."""
+    return (
+        Term.objects.filter(status=Term.Status.OPEN).order_by("-starts_on").first() or Term.objects.order_by("-starts_on").first()
+    )
+
+
+@dataclass(frozen=True)
+class CompletionRow:
+    offering: CourseOffering
+    n_students: int
+    n_assessments: int
+    n_published: int
+    has_los: bool
+    has_assessment_lo: bool
+    has_lo_po: bool
+
+    @property
+    def mapping_complete(self) -> bool:
+        return self.has_los and self.has_assessment_lo and self.has_lo_po
+
+    @property
+    def fully_published(self) -> bool:
+        return self.n_assessments > 0 and self.n_published == self.n_assessments
+
+    @property
+    def published_share(self) -> Decimal:
+        if self.n_assessments == 0:
+            return Decimal("0")
+        return Decimal(self.n_published) / Decimal(self.n_assessments)
+
+
+def _count(qs):
+    """Correlated COUNT(*) subquery. `.order_by()` stops default ordering leaking into GROUP BY."""
+    return Coalesce(
+        Subquery(
+            qs.order_by().values("offering").annotate(c=Count("id")).values("c"),
+            output_field=IntegerField(),
+        ),
+        Value(0),
+    )
+
+
+def completion_rows(program: Program, term: Term) -> list[CompletionRow]:
+    """Setup and publishing status of every offering of `program` in `term`, in one query
+    (plus one for instructors). Must agree with catalog.selectors.setup_status()."""
+    assessments = Assessment.objects.filter(offering=OuterRef("pk"))
+    offerings = (
+        CourseOffering.objects.filter(course__program=program, term=term)
+        .select_related("course", "term")
+        .prefetch_related("instructors")
+        .annotate(
+            n_students=_count(Enrollment.objects.filter(offering=OuterRef("pk"), status=Enrollment.Status.ENROLLED)),
+            n_assessments=_count(assessments),
+            n_published=_count(assessments.filter(published_at__isnull=False)),
+            has_los=Exists(LearningOutcome.objects.filter(offering=OuterRef("pk"))),
+            has_assessment_lo=Exists(AssessmentLOWeight.objects.filter(assessment__offering=OuterRef("pk"))),
+            has_lo_po=Exists(LOPOWeight.objects.filter(learning_outcome__offering=OuterRef("pk"))),
+        )
+        .order_by("course__code", "section")
+    )
+    return [
+        CompletionRow(
+            offering=o,
+            n_students=o.n_students,
+            n_assessments=o.n_assessments,
+            n_published=o.n_published,
+            has_los=o.has_los,
+            has_assessment_lo=o.has_assessment_lo,
+            has_lo_po=o.has_lo_po,
+        )
+        for o in offerings
+    ]
+
+
+def export_for_user(user, export_id) -> ExportJob:
+    """Only the person who asked for an export may see or download it (404 for anyone else)."""
+    return get_object_or_404(ExportJob, pk=export_id, created_by=user)

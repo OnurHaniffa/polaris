@@ -1,0 +1,13 @@
+<div class="d-flex flex-wrap align-items-start gap-2">
+  <form method="post" action="{{ pdf_url }}" hx-post="{{ pdf_url }}" hx-target="#export-results" hx-swap="afterbegin">
+    {% csrf_token %}
+    {% for key, value in params.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <button type="submit" class="btn btn-sm btn-outline-primary">Export PDF</button>
+  </form>
+  <form method="post" action="{{ xlsx_url }}" hx-post="{{ xlsx_url }}" hx-target="#export-results" hx-swap="afterbegin">
+    {% csrf_token %}
+    {% for key, value in params.items %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+    <button type="submit" class="btn btn-sm btn-outline-primary">Export Excel</button>
+  </form>
+  <div id="export-results" class="d-flex flex-column gap-1"></div>
+</div>

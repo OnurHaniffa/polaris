@@ -1,0 +1,63 @@
+{% load polaris %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ program.code }} department report</title>
+  <style>{% include "reports/pdf/_print.css" %}</style>
+</head>
+<body>
+  <h1>{{ program.code }} · {{ program.name }}</h1>
+  <p class="meta">Filters: {{ filters.label }} · Attainment threshold {{ threshold|score }} · Generated {{ generated_at|date:"j M Y H:i" }}</p>
+
+  <h2>Program outcomes</h2>
+  <table>
+    <thead><tr><th>PO</th><th>Outcome</th><th class="num">Average</th><th class="num">Students with evidence</th><th class="num">Attainment rate</th></tr></thead>
+    <tbody>
+      {% for s in summaries %}
+        <tr><td>PO {{ s.po.number }}</td><td>{{ s.po.short_name }}</td><td class="num">{{ s.mean|score }}</td><td class="num">{{ s.n_evidence }}</td><td class="num">{{ s.rate|pct }}</td></tr>
+      {% empty %}
+        <tr><td colspan="5" class="empty">No program outcomes defined.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if attainment %}
+    <h2>Attainment rate (share of students with a score of at least {{ threshold|score }})</h2>
+    <table>
+      <thead><tr><th>PO</th>{% for col in attainment.columns %}<th class="num">{{ col.label }}</th>{% endfor %}</tr></thead>
+      <tbody>
+        {% for row in attainment.rows %}
+          <tr><td>PO {{ row.po.number }} {{ row.po.short_name }}</td>
+            {% for cell in row.cells %}<td class="num">{{ cell.rate|pct }}</td>{% endfor %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  <h2>Coverage (Σ LO→PO weight, latest offering per course)</h2>
+  <table>
+    <thead><tr><th>Course</th>{% for po in coverage.pos %}<th class="num">PO {{ po.number }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in coverage.rows %}
+        <tr><td>{{ row.course.code }}</td>{% for cell in row.cells %}<td class="num">{{ cell.value }}</td>{% endfor %}</tr>
+      {% endfor %}
+      <tr><th>Total</th>{% for t in coverage.totals %}<th class="num{% if t.flags %} flag{% endif %}">{{ t.value }}{% if t.flags %} ⚠{% endif %}</th>{% endfor %}</tr>
+    </tbody>
+  </table>
+  {% for t in coverage.flagged %}<p class="flag">⚠ PO {{ t.po.number }} {{ t.po.short_name }}: {{ t.flags|join:"; " }}</p>{% endfor %}
+
+  {% if completion_term %}
+    <h2>{{ completion_term.name }} completion: {{ completion_done }}/{{ completion|length }} courses fully published</h2>
+    <table>
+      <thead><tr><th>Course</th><th class="num">Students</th><th class="num">Published</th><th>Mapping</th></tr></thead>
+      <tbody>
+        {% for r in completion %}
+          <tr><td>{{ r.offering.course.code }}{% if r.offering.section != "1" %} §{{ r.offering.section }}{% endif %}</td><td class="num">{{ r.n_students }}</td><td class="num">{{ r.n_published }}/{{ r.n_assessments }}</td><td class="{% if r.mapping_complete %}ok{% else %}bad{% endif %}">{% if r.mapping_complete %}Complete{% else %}Incomplete{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+  <p class="small">All numbers in this report come from one database snapshot taken at {{ generated_at|date:"H:i:s" }}.</p>
+</body>
+</html>

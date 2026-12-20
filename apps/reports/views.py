@@ -1,7 +1,9 @@
+from pathlib import Path
+
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
-from django.shortcuts import get_object_or_404, render
-from django.views.decorators.http import require_GET
+from django.http import FileResponse, Http404
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.decorators import require_offering_access, require_role
 from apps.accounts.models import User
@@ -11,7 +13,10 @@ from apps.catalog.selectors import default_report_term
 from apps.scoring.aggregates import attainment_students as attainment_students_for
 
 from . import selectors
+from .filters import DashboardFilterForm
 from .forms import AttainmentOptionsForm, DepartmentFilterForm
+from .models import ExportJob
+from .services import request_export
 
 
 def _student_for_head(request, user_id) -> User:
@@ -65,10 +70,17 @@ def _selected_terms(request, program):
 @require_role("head")
 def department(request):
     program = head_program_or_404(request.user)
-    terms, include_open, form = _selected_terms(request, program)
-    ctx = selectors.department_context(program, terms=terms, include_open_terms=include_open)
-    ctx["form"] = form
-    return render(request, "reports/department.html", ctx)
+    form = DashboardFilterForm(request.GET, program=program)
+    filters = form.filters()
+    ctx = selectors.department_context(
+        program,
+        terms=filters.terms,
+        include_open_terms=not filters.closed_only,
+        cohort=filters.cohort,
+    )
+    ctx |= {"form": form, "filters": filters}
+    template = "reports/department.html#dashboard_body" if request.htmx else "reports/department.html"
+    return render(request, template, ctx)
 
 
 @login_required
@@ -96,3 +108,44 @@ def attainment_students(request, po_id):
             "rows": [(users[r.student_id], r) for r in rows],
         },
     )
+
+
+@login_required
+@require_offering_access()
+@require_POST
+def course_export(request, fmt, *, offering, perms_for, **_):
+    if fmt not in ExportJob.Format.values:
+        raise Http404
+    job = request_export(request.user, kind=ExportJob.Kind.COURSE, fmt=fmt, offering=offering)
+    return _export_started(request, job)
+
+
+@login_required
+@require_role("head")
+@require_POST
+def department_export(request, fmt):
+    if fmt not in ExportJob.Format.values:
+        raise Http404
+    program = head_program_or_404(request.user)
+    filters = DashboardFilterForm(request.POST, program=program).filters()
+    job = request_export(request.user, kind=ExportJob.Kind.DEPARTMENT, fmt=fmt, program=program, params=filters.to_params())
+    return _export_started(request, job)
+
+
+@login_required
+@require_role("student", "instructor", "head")
+def export_status(request, export_id):
+    export = selectors.export_for_user(request.user, export_id)
+    if request.GET.get("download") == "1":
+        if export.status != ExportJob.Status.DONE or not export.file:
+            raise Http404
+        return FileResponse(export.file.open("rb"), as_attachment=True, filename=Path(export.file.name).name)
+    template = "reports/export_status.html#status" if request.htmx else "reports/export_status.html"
+    return render(request, template, {"export": export})
+
+
+def _export_started(request, job):
+    job.refresh_from_db()  # in eager mode (dev, tests) the task has already run
+    if request.htmx:
+        return render(request, "reports/export_status.html#status", {"export": job})
+    return redirect("reports:export_status", export_id=job.pk)

@@ -52,14 +52,15 @@ def weight(value):
 @register.simple_tag(takes_context=True)
 def query_transform(context, **changes):
     """Rebuild the current query string with some keys changed, for filter links:
-    <a href="?{% query_transform term='2026F' %}">. A value of None removes the key."""
+    <a href="{% query_transform term='2026F' %}">. Returns a leading "?" and is never
+    empty, so the link always stays on the page. A value of None or "" removes the key."""
     params = context["request"].GET.copy()
     for key, value in changes.items():
-        if value is None:
+        if value is None or value == "":
             params.pop(key, None)
         else:
             params[key] = value
-    return params.urlencode()
+    return "?" + params.urlencode()
 
 
 @register.filter

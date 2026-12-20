@@ -44,35 +44,41 @@ def test_defaults_to_latest_closed_term_closed_only(client, setup):
     client.force_login(head)
     resp = client.get(reverse("reports:department"))
     assert resp.status_code == 200
-    assert resp.context["selected_term"] == spring
-    assert resp.context["include_open_terms"] is False
+    assert resp.context["filters"].term_to == spring
+    assert resp.context["filters"].closed_only is True
     assert b"70.0" in resp.content
     assert b"67%" in resp.content
 
 
 def test_toggle_changes_numbers_and_label(client, setup):
     """B10 AC2."""
-    _spring, fall, _a, head = setup
+    _spring, _fall, _a, head = setup
     client.force_login(head)
 
-    closed = client.get(reverse("reports:department"), {"term": fall.id})
-    assert b"Fall 2026 is still open and not counted" in closed.content
+    closed = client.get(
+        reverse("reports:department"),
+        {"f": "1", "term_from": "2026S", "term_to": "2026F", "closed_only": "1"},
+    )
+    assert b"closed terms only" in closed.content
     assert b"70.0" in closed.content
 
-    with_open = client.get(reverse("reports:department"), {"term": fall.id, "include_open": "on"})
-    assert b"including courses still in progress" in with_open.content
+    with_open = client.get(
+        reverse("reports:department"),
+        {"f": "1", "term_from": "2026S", "term_to": "2026F"},
+    )
+    assert b"including open terms" in with_open.content
     assert b"66.7" in with_open.content
 
 
-def test_offerings_list_flags_incomplete_setup(client, setup):
+def test_completion_panel_flags_incomplete_mapping(client, setup):
     _spring, fall, a, head = setup
-    bare = OfferingFactory(course=CourseFactory(program=a.program, code="CSE 999"), term=fall)
+    OfferingFactory(course=CourseFactory(program=a.program, code="CSE 999"), term=fall)
     client.force_login(head)
-    resp = client.get(reverse("reports:department"), {"term": fall.id})
-    statuses = {o.id: s for o, s in resp.context["offerings"]}
-    assert statuses[bare.id].is_complete is False
+    resp = client.get(reverse("reports:department"))
+    rows = {r.offering.course.code: r for r in resp.context["completion"]}
+    assert rows["CSE 999"].mapping_complete is False
     assert b"CSE 999" in resp.content
-    assert b"\xe2\x9c\x97 LOs" in resp.content  # "✗ LOs"
+    assert "✗ Incomplete".encode() in resp.content
 
 
 def test_instructor_cannot_open_department(client, setup):

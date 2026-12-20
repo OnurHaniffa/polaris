@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Export{% endblock %}
+{% block content %}
+  <h1 class="h4">{{ export.get_kind_display }} ({{ export.get_fmt_display }})</h1>
+  {% partial status %}
+{% endblock %}
+
+{% partialdef status %}
+<div class="export-status d-flex align-items-center gap-2" role="status" aria-live="polite"
+     {% if export.status == "pending" or export.status == "running" %}
+       hx-get="{% url 'reports:export_status' export.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"
+     {% endif %}>
+  {% if export.status == "done" %}
+    <a class="btn btn-sm btn-success" href="{% url 'reports:export_status' export.pk %}?download=1" download>
+      Download {{ export.get_fmt_display }}
+    </a>
+    <span class="small text-body-secondary">{{ export.get_kind_display }}, ready {{ export.finished_at|time:"H:i" }}. Kept for 7 days.</span>
+  {% elif export.status == "failed" %}
+    <span class="text-danger">We couldn't build this report. Try again; if it fails twice, tell the team.</span>
+  {% else %}
+    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+    <span>Building your {{ export.get_kind_display|lower }} ({{ export.get_fmt_display }})…</span>
+  {% endif %}
+</div>
+{% endpartialdef %}

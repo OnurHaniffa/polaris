@@ -13,6 +13,11 @@
 </nav>
 
 <h1 class="h3">Results <small class="text-body-secondary">{{ summary.enrolled }} student{{ summary.enrolled|pluralize }}</small></h1>
+
+{% url 'reports:course_export' offering_id=offering.pk fmt='pdf' as pdf_url %}
+{% url 'reports:course_export' offering_id=offering.pk fmt='xlsx' as xlsx_url %}
+{% include "reports/includes/export_buttons.html" with pdf_url=pdf_url xlsx_url=xlsx_url %}
+
 <p class="small text-body-secondary">Published grades only. Drafts on the grade sheet appear here after you publish them.
   {% if in_progress %}The term is still open, so these numbers will change.{% endif %}</p>
 

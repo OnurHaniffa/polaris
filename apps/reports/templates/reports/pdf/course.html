@@ -1,0 +1,73 @@
+{% load polaris %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ offering.course.code }} course report</title>
+  <style>{% include "reports/pdf/_print.css" %}</style>
+</head>
+<body>
+  <h1>{{ offering.course.code }} {{ offering.course.title }}</h1>
+  <p class="meta">
+    {{ offering.term.name }} · Section {{ offering.section }} ·
+    Instructors: {% for u in instructors %}{{ u.get_full_name }}{% if not forloop.last %}, {% endif %}{% empty %}none{% endfor %} ·
+    {{ summary.enrolled }} student{{ summary.enrolled|pluralize }} ·
+    Generated {{ generated_at|date:"j M Y H:i" }}
+  </p>
+  {% if in_progress %}<p class="flag">This term is still in progress: the numbers can change.</p>{% endif %}
+
+  <h2>Learning outcome results (class averages)</h2>
+  <table>
+    <thead><tr><th>LO</th><th>Description</th><th class="num">Class average</th><th class="num">Students with a score</th></tr></thead>
+    <tbody>
+      {% for s in summary.los %}
+        <tr><td>LO {{ s.number }}</td><td>{{ s.description }}</td><td class="num">{{ s.mean|score }}</td><td class="num">{{ s.n }}</td></tr>
+      {% empty %}
+        <tr><td colspan="4" class="empty">No learning outcomes defined.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Contribution to program outcomes (this course only)</h2>
+  <table>
+    <thead><tr><th>PO</th><th>Outcome</th><th class="num">Score</th><th class="num">Students with a score</th></tr></thead>
+    <tbody>
+      {% for p in summary.po_contribution %}
+        <tr><td>PO {{ p.number }}</td><td>{{ p.short_name }}</td><td class="num">{{ p.mean|score }}</td><td class="num">{{ p.n }}</td></tr>
+      {% empty %}
+        <tr><td colspan="4" class="empty">No links to program outcomes.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Assessment → LO weights (%)</h2>
+  <table>
+    <thead><tr><th>Assessment</th>{% for lo in grid.los %}<th class="num">LO {{ lo.number }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for assessment, values in a_lo_rows %}
+        <tr><td>{{ assessment.name }}</td>{% for v in values %}<td class="num">{% if v is not None %}{{ v|weight }}{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>LO → PO weights (1–5)</h2>
+  <table>
+    <thead><tr><th>LO</th>{% for po in grid.pos %}<th class="num">PO {{ po.number }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for lo, values in lo_po_rows %}
+        <tr><td>LO {{ lo.number }}</td>{% for v in values %}<td class="num">{% if v is not None %}{{ v }}{% endif %}</td>{% endfor %}</tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Mapping check</h2>
+  {% if lint %}
+    <table>
+      <thead><tr><th>Code</th><th>Severity</th><th>Target</th><th>Message</th></tr></thead>
+      <tbody>{% for i in lint %}<tr><td>{{ i.code }}</td><td>{{ i.severity }}</td><td>{{ i.target }}</td><td>{{ i.message }}</td></tr>{% endfor %}</tbody>
+    </table>
+  {% else %}
+    <p class="ok">No problems found.</p>
+  {% endif %}
+  <p class="small">Scores use published grades only. Missing grades are skipped, not counted as zero. Rounded to one decimal for display only.</p>
+</body>
+</html>
