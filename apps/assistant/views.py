@@ -11,7 +11,8 @@ from apps.catalog.models import CourseOffering
 from .services import AssistantError, ask
 
 Role = ProgramMembership.Role
-ALLOWED_ROLES = {Role.INSTRUCTOR.value, Role.HEAD.value}  # active_role is a plain string
+ALLOWED_ROLES = {Role.INSTRUCTOR.value, Role.HEAD.value, "admin"}  # active_role is a plain string
+DEPARTMENT_ROLES = {Role.HEAD.value, "admin"}  # without an offering they get the coverage table
 
 
 def _offering(request):
@@ -34,7 +35,7 @@ def ask_view(request):
     if getattr(request, "active_role", None) not in ALLOWED_ROLES:
         raise PermissionDenied("Ask POlaris is for instructors and the department head.")
     offering = _offering(request)
-    program = head_program(request.user) if offering is None and request.active_role == Role.HEAD else None
+    program = head_program(request.user) if offering is None and request.active_role in DEPARTMENT_ROLES else None
     question = request.POST.get("question", "")
     context = {"question": question.strip()}
     try:

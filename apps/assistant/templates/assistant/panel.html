@@ -11,7 +11,7 @@
   <div class="offcanvas-body d-flex flex-column gap-3">
     <p class="small text-body-secondary mb-0">
       Ask how POlaris works, or for suggestions on
-      {% if offering.pk %}{{ offering.course.code }}'s mapping{% elif active_role == "head" %}department coverage{% else %}your courses{% endif %}.
+      {% if offering.pk %}{{ offering.course.code }}'s mapping{% elif active_role == "head" or active_role == "admin" %}department coverage{% else %}your courses{% endif %}.
       It sees course setup and mapping weights only, never students or grades, and it can't change anything.
     </p>
 
@@ -19,7 +19,7 @@
       {% if offering.pk %}
         {% include "assistant/_starter.html" with q="What could I improve in this course's LO→PO mapping?" %}
         {% include "assistant/_starter.html" with q="Which POs does this course not cover yet?" %}
-      {% elif active_role == "head" %}
+      {% elif active_role == "head" or active_role == "admin" %}
         {% include "assistant/_starter.html" with q="Which POs are under-covered, and how could we fix them?" %}
         {% include "assistant/_starter.html" with q="Which course contributes most to each PO?" %}
       {% endif %}

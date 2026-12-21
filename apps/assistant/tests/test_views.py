@@ -43,7 +43,7 @@ def test_head_gets_department_coverage(client_as, elif_data, fake_openai):
     client = client_as("head", program=elif_data.program)
     response = client.post(URL, {"question": "Which POs are weak?"})
     assert response.status_code == 200
-    assert "Department coverage" in fake_openai.calls[0]["instructions"]
+    assert "department coverage for" in fake_openai.calls[0]["instructions"]
 
 
 def test_student_cannot_use_it(client, elif_data, fake_openai):
