@@ -18,4 +18,6 @@ urlpatterns = [
     path("offerings/<int:offering_id>/export/<str:fmt>/", views.course_export, name="course_export"),
     path("department/export/<str:fmt>/", views.department_export, name="department_export"),
     path("exports/<int:export_id>/", views.export_status, name="export_status"),
+    path("offerings/<int:offering_id>/history/", views.offering_history, name="history"),
+    path("department/history/", views.department_history, name="department_history"),
 ]

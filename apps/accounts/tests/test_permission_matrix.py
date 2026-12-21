@@ -308,6 +308,8 @@ ROWS: list[Row] = [
     Row("accounts:login", "GET", {p: (200 if p == "anonymous" else 302) for p in PERSONAS}),
     Row("accounts:logout", "POST", {p: 302 for p in PERSONAS}),
     Row("accounts:switch_role", "POST", {p: 302 for p in PERSONAS}),
+    # Ask POlaris: staff roles only. An empty question is answered with a message, so no model call.
+    Row("assistant:ask", "POST", {**{p: 200 for p in PERSONAS}, "anonymous": 302, "student": 403, "other_student": 403}),
     # S2-09: password reset is public; a made-up token shows the "link doesn't work" page.
     Row("accounts:password_reset", "GET", PUBLIC),
     Row("accounts:password_reset_done", "GET", PUBLIC),
@@ -359,6 +361,8 @@ ROWS: list[Row] = [
     # S2-06: grade sheet. An empty POST is a blank cell: nothing saved, the cell comes back.
     *offering_rows("grading:sheet", "GET", offering_kwargs, READ_OFFERING, READ_OFFERING),
     *offering_rows("grading:cell", "POST", _grade_cell),
+    *offering_rows("grading:cell", "POST", _grade_cell),
+    *offering_rows("grading:cell_history", "GET", _grade_cell, READ_OFFERING, READ_OFFERING),
     *offering_rows("grading:publish", "GET", _with_assessment),
     *offering_rows("grading:unpublish", "GET", _with_assessment),
     *offering_rows("grading:upload", "GET", offering_kwargs),
@@ -406,6 +410,10 @@ ROWS: list[Row] = [
     Row("reports:course_export", "POST", COURSE_EXPORT, _export_kwargs("closed_offering"), "closed"),
     Row("reports:department_export", "POST", DEPARTMENT_EXPORT, lambda world: {"fmt": "pdf"}),
     Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
+    Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
+    # S7-05: audit history
+    *offering_rows("reports:history", "GET", offering_kwargs, READ_OFFERING, READ_OFFERING),
+    Row("reports:department_history", "GET", DEPARTMENT),
 ]
 
 

@@ -1,0 +1,8 @@
+<div class="pl-ask-exchange">
+  <div class="pl-ask-q">{{ question|default:"…" }}</div>
+  {% if error %}
+    <div class="pl-ask-a pl-ask-error" role="alert">{{ error }}</div>
+  {% else %}
+    <div class="pl-ask-a">{{ answer|linebreaksbr }}</div>
+  {% endif %}
+</div>
