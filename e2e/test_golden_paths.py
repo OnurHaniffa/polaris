@@ -1,4 +1,5 @@
 """Three golden paths in a real browser (spec §9.8). Run: uv run pytest -m e2e [--headed]"""
+
 import datetime as dt
 import re
 
@@ -28,8 +29,9 @@ def empty_course():
     po_set = ProgramOutcomeSetFactory(program=program, label="2023", effective_from_year=2020, is_active=True)
     for n, name in [(1, "Maths"), (2, "Problem solving")]:
         ProgramOutcomeFactory(po_set=po_set, number=n, short_name=name, description=f"{name} outcome")
-    term = TermFactory(code="2026F", name="Fall 2026", starts_on=dt.date(2026, 9, 14),
-                       ends_on=dt.date(2027, 1, 22), status=Term.Status.OPEN)
+    term = TermFactory(
+        code="2026F", name="Fall 2026", starts_on=dt.date(2026, 9, 14), ends_on=dt.date(2027, 1, 22), status=Term.Status.OPEN
+    )
     offering = OfferingFactory(course=CourseFactory(program=program, code="CSE 311", title="Software"), term=term)
     teacher = UserFactory(first_name="Can", last_name="Aydın", email="can@e2e.test")
     offering.instructors.add(teacher)
@@ -74,8 +76,12 @@ def test_instructor_sets_up_maps_grades_and_publishes(page: Page, live_server, m
 
     # Both weight grids: the professor's example (spec §2.2)
     page.goto(f"{base}/mapping/")
-    for label, value in [("Midterm I to LO 1", "60"), ("Project to LO 1", "40"),
-                         ("Midterm I to LO 2", "40"), ("Project to LO 2", "100")]:
+    for label, value in [
+        ("Midterm I to LO 1", "60"),
+        ("Project to LO 1", "40"),
+        ("Midterm I to LO 2", "40"),
+        ("Project to LO 2", "100"),
+    ]:
         page.get_by_label(label).fill(value)
     save_form(page, "Assessment to LO weights", "/mapping/assessment-lo/")
     for label, value in [("LO 1 to PO 1", "4"), ("LO 2 to PO 1", "2"), ("LO 2 to PO 2", "5")]:
@@ -84,8 +90,12 @@ def test_instructor_sets_up_maps_grades_and_publishes(page: Page, live_server, m
 
     # Grades: each cell saves on change (HTMX); Tab triggers the change event
     page.goto(f"{base}/grades/")
-    for student, assessment, value in [(elif_, "Midterm I", "90"), (elif_, "Project", "80"),
-                                       (mert, "Midterm I", "70"), (mert, "Project", "65")]:
+    for student, assessment, value in [
+        (elif_, "Midterm I", "90"),
+        (elif_, "Project", "80"),
+        (mert, "Midterm I", "70"),
+        (mert, "Project", "65"),
+    ]:
         cell = page.get_by_label(f"{student.get_full_name()}, {assessment}")
         with page.expect_response(lambda r: "/grades/cell/" in r.url) as response:
             cell.fill(value)
@@ -103,8 +113,9 @@ def test_instructor_sets_up_maps_grades_and_publishes(page: Page, live_server, m
     modal.get_by_role("button", name="Publish").click()
     expect(page.get_by_text(re.compile(r"Midterm I published to 2 students"))).to_be_visible()
 
-    published = Grade.objects.filter(assessment__offering=offering, assessment__name="Midterm I",
-                                     published_score__isnull=False).count()
+    published = Grade.objects.filter(
+        assessment__offering=offering, assessment__name="Midterm I", published_score__isnull=False
+    ).count()
     assert published == 2
 
     # The student sees the midterm, but not the unpublished project grade
@@ -114,6 +125,7 @@ def test_instructor_sets_up_maps_grades_and_publishes(page: Page, live_server, m
     midterm_row = student_page.get_by_role("row", name=re.compile("Midterm I"))
     expect(midterm_row).to_contain_text(re.compile(r"90(\.0)?"))
     expect(student_page.get_by_role("row", name=re.compile("Project"))).to_contain_text("Not published yet")
+
 
 def test_student_sees_po_profile_and_where_it_comes_from(page: Page, live_server, make_login):
     s = elif_scenario(published=True)
@@ -125,7 +137,7 @@ def test_student_sees_po_profile_and_where_it_comes_from(page: Page, live_server
     expect(page.get_by_role("img", name=re.compile("Bar chart"))).to_be_visible()
 
     page.get_by_role("link", name="Knowledge", exact=True).click()
-    
+
     lo1 = page.locator("table tr", has_text=re.compile(r"LO 1\b"))
     lo2 = page.locator("table tr", has_text=re.compile(r"LO 2\b"))
     expect(lo1.get_by_role("cell").nth(1)).to_have_text("86.0")
@@ -134,6 +146,7 @@ def test_student_sees_po_profile_and_where_it_comes_from(page: Page, live_server
     expect(lo2.get_by_role("cell").nth(1)).to_have_text("82.9")
     expect(lo2.get_by_role("cell").nth(2)).to_have_text("2")
     expect(lo2.get_by_role("cell").nth(3)).to_have_text("33%")
+
 
 def test_head_exports_department_pdf(page: Page, live_server, make_login):
     s = elif_scenario(published=True)

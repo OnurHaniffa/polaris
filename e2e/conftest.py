@@ -12,13 +12,14 @@ PASSWORD = "e2e-Password-123"  # noqa: S105  test-only credential
 
 @pytest.fixture(autouse=True)
 def _e2e_settings(settings, tmp_path):
-    settings.MEDIA_ROOT = tmp_path          # exports and uploads never touch the repo
+    settings.MEDIA_ROOT = tmp_path  # exports and uploads never touch the repo
     settings.DEBUG = False
 
 
 @pytest.fixture
 def make_login(live_server):
     """login(page, user): sets a known password and logs in through the real form."""
+
     def login(page, user):
         user.set_password(PASSWORD)
         user.save(update_fields=["password"])
@@ -27,4 +28,5 @@ def make_login(live_server):
         page.get_by_label("Password", exact=True).fill(PASSWORD)
         page.get_by_role("button", name=re.compile("log in", re.I)).click()
         page.wait_for_url(lambda url: "/login/" not in url)
+
     return login
