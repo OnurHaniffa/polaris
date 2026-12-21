@@ -1,0 +1,3 @@
+<button type="button" class="btn btn-sm pl-ask-starter" hx-post="{% url 'assistant:ask' %}"
+        hx-vals='{"question": "{{ q|escapejs }}", "offering_id": "{{ offering.pk|default:'' }}"}'
+        hx-target="#pl-ask-log" hx-swap="beforeend" hx-indicator="#pl-ask-thinking">{{ q }}</button>

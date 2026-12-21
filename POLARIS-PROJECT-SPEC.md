@@ -66,9 +66,10 @@ Read Part 0 every time you sit down to work. Read Parts 1–3 once, carefully, b
 | Sprint 4 | ✅ S4-01 diagrams, S4-02 / S5-01 joint checkpoint (12 Nov) |
 | Sprints 5–7 | ⏸ paused for midterms, nothing merged 12 Nov – 8 Dec |
 | Sprint 8 | 🔄 9 Dec, PRs #21–#30, 31 points: S4-03 bulk grade upload; S5-02 Celery worker; S5-03 Claude extraction; S5-04 validation; S6-01 syllabus upload and status page; S6-02 review screen; S6-03 apply. 1,510 tests |
-| AI syllabus reader | 🔄 moved to OpenAI (`gpt-5-mini`) on 10 Dec because the team has an OpenAI key and no Anthropic key. First real read on 10 Dec: CSE 311 syllabus read correctly in 32 s for $0.007 (`docs/spikes/2026-12-10-openai-syllabus-read.md`). Railway still needs `OPENAI_API_KEY` |
+| AI syllabus reader | ✅ on OpenAI since 10 Dec (the team has an OpenAI key, no Anthropic key). OpenAI retired `gpt-5-mini` by 21 Dec, so it now uses `gpt-5.4-mini`: CSE 311 syllabus read correctly in 16–23 s for about $0.013. Production runs v0.9.0 (21 Dec); still needs `OPENAI_API_KEY` on Railway |
+| Ask POlaris (assistant chat) | 🔄 21 Dec, feature-freeze exception agreed by Onur: explains the system and suggests mapping changes, for instructors and the head. Never sees students or grades. See [§7.11](#711-ask-polaris-assistant-chat) |
 
-**Blockers:** Production deploy of the Sprint 8 work, with `OPENAI_API_KEY` set on Railway (Onur).
+**Blockers:** `OPENAI_API_KEY` on Railway (Onur). Until then the syllabus reader and Ask POlaris say "not configured".
 
 ## 0.1a Where to pick up
 
@@ -2429,6 +2430,28 @@ Run it when the prompt or model changes, before each checkpoint, and before the 
 - `test_derivation.py`: course weights → arrow weights; missing weights → 100.
 - `test_tasks.py`: `extract_syllabus` monkeypatched to return a fixture, raise `ExtractionError`, raise `anthropic.RateLimitError` (retries) and `BadRequestError` (fails). Job ends in the right status every time.
 - `test_apply.py`: applying a reviewed extraction creates exactly the expected rows in one transaction, and a failure midway leaves the offering untouched.
+
+## 7.11 Ask POlaris (assistant chat)
+
+*Added 21 Dec as a feature-freeze exception. Design: `docs/superpowers/specs/2026-12-21-ask-polaris-design.md`.*
+
+A "✦ Ask POlaris" button (bottom left) opens a side panel on every instructor, head and admin page. It answers
+questions about how POlaris works from a fixed guide (`apps/assistant/guide.py`), and suggests mapping changes from
+the data of the page it was opened on:
+
+| Page | What the model sees (`apps/assistant/context.py`) |
+|---|---|
+| A course offering | LOs, assessments (weight, published or draft), assessment→LO and LO→PO weights, the program's PO list |
+| Anything else, as head or admin | The department coverage table (summed LO→PO weight per course and PO) and its flags |
+| Anything else, as instructor | Only the guide |
+
+- **Privacy (D11 still holds):** no student names, numbers, grades or scores. A test checks the grade, enrollment and
+  user tables are never queried while the context is built. Students can't open the panel (403).
+- **Suggestions only:** it names the course, LO, PO and a weight with a reason; the user edits the mapping as usual.
+- **Call:** same `OPENAI_MODEL`, reasoning effort low, answered inside the request (25 s client timeout, no retries).
+  The last 3 exchanges on the same page within 2 hours are sent back so follow-ups work.
+- **Cost:** about $0.003 and 4 s per question (21 Dec). 30 questions per user per 24 hours; each exchange is stored
+  in `AssistantMessage` with tokens and cost.
 
 ---
 

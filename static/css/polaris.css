@@ -184,3 +184,19 @@
 .heat-3 { background: color-mix(in srgb, var(--pl-primary) 65%, transparent); color: #fff; }
 .heat-4 { background: color-mix(in srgb, var(--pl-primary) 85%, transparent); color: #fff; }
 .heat-flag { background: color-mix(in srgb, var(--bs-warning) 30%, transparent); }
+
+/* Ask POlaris (assistant panel) */
+.pl-ask-launch {
+  position: fixed; left: 1rem; bottom: 1rem; z-index: 1040;
+  background: var(--pl-ai); color: var(--pl-surface); border-radius: 999px; padding: .5rem 1rem;
+  box-shadow: 0 4px 14px rgb(0 0 0 / .18);
+}
+.pl-ask-launch:hover, .pl-ask-launch:focus-visible { background: var(--pl-ai); color: var(--pl-surface); filter: brightness(1.1); }
+.pl-ask-panel { width: min(440px, 100vw); }
+.pl-ask-starter { border: 1px solid var(--pl-border); color: var(--pl-ai); text-align: left; }
+.pl-ask-q { align-self: flex-end; max-width: 90%; margin-left: auto; padding: .5rem .75rem; border-radius: .75rem;
+  background: var(--pl-primary); color: var(--pl-surface); }
+.pl-ask-a { max-width: 95%; padding: .5rem .75rem; border-radius: .75rem; border: 1px solid var(--pl-border);
+  border-left: 3px solid var(--pl-ai); }
+.pl-ask-error { border-left-color: var(--pl-below); }
+.pl-ask-exchange { display: flex; flex-direction: column; gap: .5rem; }
