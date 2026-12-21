@@ -47,8 +47,11 @@ def empty_course():
 
 def save_form(page: Page, form_name: str, url_part: str):
     form = page.get_by_role("form", name=form_name)
+    button = form.get_by_role("button", name="Save")
+    # The fixed "Ask POlaris" launcher can sit on top of buttons near the viewport's bottom-left.
+    button.evaluate("el => el.scrollIntoView({ block: 'center' })")
     with page.expect_response(lambda r: url_part in r.url and r.request.method == "POST") as response:
-        form.get_by_role("button", name="Save").click()
+        button.click()
     assert response.value.status < 400
 
 
