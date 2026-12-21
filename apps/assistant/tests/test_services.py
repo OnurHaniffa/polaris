@@ -4,7 +4,7 @@ from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 
-import httpx
+import httpx2  # the HTTP library the OpenAI SDK is built on
 import openai
 import pytest
 from django.conf import settings
@@ -16,7 +16,7 @@ from apps.assistant.models import AssistantMessage
 from apps.assistant.services import DAILY_QUESTION_LIMIT, NOT_CONFIGURED, UNAVAILABLE, AssistantError, ask
 from apps.core.tests.factories import UserFactory
 
-REQUEST = httpx.Request("POST", "https://api.openai.com/v1/responses")
+REQUEST = httpx2.Request("POST", "https://api.openai.com/v1/responses")
 
 
 def reply(text="PO 2 is only covered by CSE 311.", status="completed"):
@@ -77,15 +77,21 @@ def test_follow_ups_carry_recent_history_from_the_same_page(elif_data, fake_open
     ]
 
 
-def test_history_is_capped_and_old_threads_are_dropped(elif_data, fake_openai):
+def test_history_is_capped_at_three_exchanges(elif_data, fake_openai):
     for i in range(5):
         ask(elif_data.instructor, f"q{i}", offering=elif_data.offering)
-    AssistantMessage.objects.filter(question="q0").update(created_at=timezone.now() - timedelta(hours=3))
     ask(elif_data.instructor, "last", offering=elif_data.offering)
 
-    sent = fake_openai.calls[-1]["input"]
-    questions = [m["content"] for m in sent if m["role"] == "user"]
-    assert questions == ["q2", "q3", "q4", "last"]  # 3 exchanges at most, nothing older than 2 hours
+    questions = [m["content"] for m in fake_openai.calls[-1]["input"] if m["role"] == "user"]
+    assert questions == ["q2", "q3", "q4", "last"]
+
+
+def test_exchanges_older_than_two_hours_start_a_fresh_conversation(elif_data, fake_openai):
+    ask(elif_data.instructor, "old", offering=elif_data.offering)
+    AssistantMessage.objects.filter(question="old").update(created_at=timezone.now() - timedelta(hours=3))
+    ask(elif_data.instructor, "new", offering=elif_data.offering)
+
+    assert fake_openai.calls[-1]["input"] == [{"role": "user", "content": "new"}]
 
 
 def test_daily_limit(elif_data, fake_openai):
@@ -107,8 +113,8 @@ def test_blank_question_is_rejected(fake_openai, db):
     "error",
     [
         openai.OpenAIError("api_key must be set"),
-        openai.AuthenticationError("bad key", response=httpx.Response(401, request=REQUEST), body=None),
-        openai.NotFoundError("no model", response=httpx.Response(404, request=REQUEST), body=None),
+        openai.AuthenticationError("bad key", response=httpx2.Response(401, request=REQUEST), body=None),
+        openai.NotFoundError("no model", response=httpx2.Response(404, request=REQUEST), body=None),
     ],
 )
 def test_configuration_problems_say_not_configured(fake_openai, db, error):
@@ -121,8 +127,8 @@ def test_configuration_problems_say_not_configured(fake_openai, db, error):
 @pytest.mark.parametrize(
     "error",
     [
-        openai.RateLimitError("slow down", response=httpx.Response(429, request=REQUEST), body=None),
-        openai.InternalServerError("oops", response=httpx.Response(500, request=REQUEST), body=None),
+        openai.RateLimitError("slow down", response=httpx2.Response(429, request=REQUEST), body=None),
+        openai.InternalServerError("oops", response=httpx2.Response(500, request=REQUEST), body=None),
         openai.APITimeoutError(request=REQUEST),
     ],
 )
