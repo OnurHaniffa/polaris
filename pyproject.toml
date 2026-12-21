@@ -51,7 +51,10 @@ DJANGO_SETTINGS_MODULE = "config.settings.test"
 # Tests must never reach the real OpenAI API, even with a real key in .env (spec §15.13)
 env = ["OPENAI_API_KEY=test-invalid"]
 python_files = ["test_*.py"]
-addopts = "-ra --strict-markers"
+addopts = "-ra --strict-markers -m 'not e2e'"
+markers = [
+    "e2e: browser tests against a live server (run with: uv run pytest -m e2e)",
+]
 filterwarnings = [
     # WhiteNoise looks for collected static files, which tests never build
     "ignore:No directory at:UserWarning",
