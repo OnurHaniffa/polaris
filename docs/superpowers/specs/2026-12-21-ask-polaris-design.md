@@ -39,7 +39,7 @@ scores are calculated.
 
 ## Decided (my calls, Onur can override)
 
-- Model `settings.OPENAI_MODEL` (`gpt-5-mini`), reasoning effort `low`, client timeout 25 s, no SDK retries.
+- Model `settings.OPENAI_MODEL` (`gpt-5.4-mini` since `gpt-5-mini` was retired on 21 Dec), reasoning effort `low`, client timeout 25 s, no SDK retries.
 - 30 questions per user per 24 h. Each question and answer is stored (`AssistantMessage`) with tokens and
   cost, which is also what the limit counts.
 - The last 6 messages of the same user on the same page context are sent back as history, so follow-ups work.

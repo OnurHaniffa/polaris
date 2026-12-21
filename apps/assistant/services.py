@@ -19,7 +19,7 @@ from .models import AssistantMessage
 
 logger = logging.getLogger(__name__)
 
-DAILY_QUESTION_LIMIT = 30  # about $0.002 each, so at most ~6 cents per user per day
+DAILY_QUESTION_LIMIT = 30  # about $0.003 each on gpt-5.4-mini, so at most ~10 cents per user per day
 HISTORY_EXCHANGES = 3  # earlier question/answer pairs sent back, so follow-ups make sense
 HISTORY_WINDOW = timedelta(hours=2)  # older exchanges start a fresh conversation
 MAX_QUESTION_CHARS = 1000
