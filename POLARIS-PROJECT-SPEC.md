@@ -862,7 +862,7 @@ Upload file → parse (no DB writes) → match columns to assessments and rows t
 | `DATABASE_URL` | `postgres://polaris:pw@db:5432/polaris` | |
 | `REDIS_URL` | `redis://redis:6379/0` | Cache + Celery broker |
 | `OPENAI_API_KEY` | `sk-…` | Syllabus reader (OpenAI since 10 Dec). **Never committed. Never in client-side code** |
-| `OPENAI_MODEL` | `gpt-5-mini` | Overridable without a code change |
+| `OPENAI_MODEL` | `gpt-5.4-mini` | Overridable without a code change |
 | `EMAIL_URL` | `smtp+tls://user:pw@smtp.provider.com:587` | Prod email. Dev uses the console backend |
 | `DEFAULT_FROM_EMAIL` | `POlaris <noreply@…>` | |
 | `SITE_URL` | `https://polaris-cse.duckdns.org` | Absolute links in emails sent outside a request (set-password, reminders) |
@@ -2295,7 +2295,7 @@ Numeric ranges (1–5, 1–11, 0–100) are deliberately **not** in the schema: 
 
 ## 7.5 Calling the model (OpenAI)
 
-`apps/ingestion/extraction.py`. Model `gpt-5-mini` (configurable via `OPENAI_MODEL`), OpenAI Responses API with strict structured output, reasoning effort `medium`: cheap, but it still reasons, and mapping outcomes to POs is judgment, not just copying. PDFs are sent as `input_file`, photos as `input_image`, Word files as text.
+`apps/ingestion/extraction.py`. Model `gpt-5.4-mini` since 21 Dec, when OpenAI retired `gpt-5-mini` (configurable via `OPENAI_MODEL`), OpenAI Responses API with strict structured output, reasoning effort `medium`: cheap, but it still reasons, and mapping outcomes to POs is judgment, not just copying. PDFs are sent as `input_file`, photos as `input_image`, Word files as text.
 
 The code is `apps/ingestion/extraction.py`: one `client.responses.parse(...)` call with `text_format=SyllabusExtraction`, then checks for an incomplete answer (cut off → "too long"; content filter → refusal) and for a refusal (`output_parsed is None`). An answer cut off mid-JSON surfaces as a Pydantic `ValidationError` from the SDK and is treated as "too long".
 
@@ -2380,7 +2380,7 @@ Pure functions in `apps/ingestion/validation.py`, fully unit-tested with recorde
 
 ## 7.7 Cost
 
-*Since 10 Dec: `gpt-5-mini` costs $0.25 per million input tokens and $2 per million output tokens (reasoning is billed as output), so a syllabus costs about 1–3 cents, roughly a tenth of the Claude estimate below. The table is kept for the record.*
+*Since 21 Dec: `gpt-5.4-mini`, $0.75 per million input and $4.50 per million output tokens; the CSE 311 syllabus read cost $0.012–0.014 in 16–23 s (prices from third-party listings, check OpenAI's pricing page). OpenAI retired `gpt-5-mini` between 10 and 21 Dec.* *From 10 to 21 Dec: `gpt-5-mini` cost $0.25 per million input tokens and $2 per million output tokens (reasoning is billed as output), so a syllabus costs about 1–3 cents, roughly a tenth of the Claude estimate below. The table is kept for the record.*
 
 Pricing for `claude-opus-5-5`: $4 per million input tokens, $20 per million output tokens (thinking is billed as output).
 
@@ -3743,7 +3743,7 @@ STORAGES = {
 }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 
-OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5-mini")
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5.4-mini")
 # OPENAI_API_KEY is read by the OpenAI SDK directly from the environment
 ```
 
@@ -3868,7 +3868,7 @@ DEBUG=True
 DATABASE_URL=postgres://polaris:polaris@localhost:5432/polaris
 REDIS_URL=redis://localhost:6379/0
 OPENAI_API_KEY=
-OPENAI_MODEL=gpt-5-mini
+OPENAI_MODEL=gpt-5.4-mini
 CELERY_EAGER=True
 SITE_URL=http://localhost:8000
 USE_SCORE_SNAPSHOTS=False

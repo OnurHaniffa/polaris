@@ -1,6 +1,7 @@
 """One call to OpenAI that turns a syllabus into a SyllabusExtraction (spec §7.5).
 
-Model from settings.OPENAI_MODEL (gpt-5-mini by default: cheap, and it still reasons, which matters
+Model from settings.OPENAI_MODEL (gpt-5.4-mini by default since gpt-5-mini was retired on 21 Dec: cheap,
+and it still reasons, which matters
 because mapping outcomes to POs is judgment, not just copying). Reasoning effort "medium" keeps the
 cost down; raise it only if the PO suggestions turn out weak. Strict structured output: the model can
 only answer in the shape of SyllabusExtraction."""
@@ -80,7 +81,8 @@ MILLION = Decimal(1_000_000)
 # USD per million tokens (input, output), from OpenAI's pricing page on 10 Dec 2026.
 # Reasoning tokens are billed as output.
 PRICES_PER_MILLION = {
-    "gpt-5-mini": (Decimal("0.25"), Decimal("2")),
+    "gpt-5.4-mini": (Decimal("0.75"), Decimal("4.50")),  # default since 21 Dec
+    "gpt-5-mini": (Decimal("0.25"), Decimal("2")),  # retired; kept so older jobs still show a cost
 }
 
 

@@ -124,5 +124,5 @@ STORAGES = {
 }
 DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 
-OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5-mini")
+OPENAI_MODEL = env("OPENAI_MODEL", default="gpt-5.4-mini")  # gpt-5-mini was retired by OpenAI
 # OPENAI_API_KEY is read by the OpenAI SDK directly from the environment
