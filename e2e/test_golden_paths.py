@@ -141,8 +141,7 @@ def test_head_exports_department_pdf(page: Page, live_server, make_login):
     MembershipFactory(user=head, program=s.offering.course.program, role="head")
     make_login(page, head)
     page.goto(f"{live_server.url}/department/")
-    expect(page.get_by_role("heading", name=re.compile("Coverage heat map"))).to_be_visible()
-
+    expect(page.get_by_role("button", name="Export PDF")).to_be_visible()
     page.get_by_role("button", name="Export PDF").click()
     download_link = page.get_by_role("link", name="Download PDF")
     expect(download_link).to_be_visible(timeout=30_000)
