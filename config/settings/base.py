@@ -32,6 +32,7 @@ INSTALLED_APPS = [
     "apps.scoring",
     "apps.ingestion",
     "apps.reports",
+    "apps.assistant",
 ]
 
 MIDDLEWARE = [
