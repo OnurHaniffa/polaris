@@ -1,0 +1,59 @@
+name: E2E
+
+on:
+  schedule:
+    - cron: "0 1 * * *"          # 04:00 Istanbul, every night
+  workflow_dispatch:              # "Run workflow" button
+  pull_request:
+    branches: [main]              # every release PR (develop → main)
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: polaris
+          POSTGRES_PASSWORD: polaris
+          POSTGRES_DB: polaris
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U polaris"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+    env:
+      DJANGO_SETTINGS_MODULE: config.settings.test
+      DATABASE_URL: postgres://polaris:polaris@localhost:5432/polaris
+      REDIS_URL: redis://localhost:6379/0
+      SECRET_KEY: ci-not-a-secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv sync --locked
+      - name: WeasyPrint system libraries and fonts
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libpango-1.0-0 libpangoft2-1.0-0 libharfbuzz-subset0 fonts-dejavu-core
+      - name: Chromium for Playwright
+        run: uv run playwright install --with-deps chromium
+      - name: Collect static files for the live server
+        run: uv run python manage.py collectstatic --noinput
+      - name: Browser tests
+        run: uv run pytest -m e2e --tracing retain-on-failure --junitxml=e2e-junit.xml
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: playwright-traces
+          path: test-results/
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: e2e-junit
+          path: e2e-junit.xml
