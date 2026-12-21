@@ -9,4 +9,5 @@ def navigation(request):
         "active_role_label": ROLE_LABELS.get(role, ""),
         "available_roles": [(r, ROLE_LABELS[r]) for r in roles],
         "nav_items": nav_items_for(role, request.path),
+        "assistant_enabled": role in ("instructor", "head", "admin"),  # Ask POlaris panel
     }

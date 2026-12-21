@@ -15,6 +15,7 @@ urlpatterns = [
     path("", include("apps.ingestion.urls")),
     path("me/", include("apps.reports.urls_student")),
     path("", include("apps.reports.urls")),
+    path("assistant/", include("apps.assistant.urls")),
     path("admin/", admin.site.urls),
 ]
 

@@ -308,6 +308,8 @@ ROWS: list[Row] = [
     Row("accounts:login", "GET", {p: (200 if p == "anonymous" else 302) for p in PERSONAS}),
     Row("accounts:logout", "POST", {p: 302 for p in PERSONAS}),
     Row("accounts:switch_role", "POST", {p: 302 for p in PERSONAS}),
+    # Ask POlaris: staff roles only. An empty question is answered with a message, so no model call.
+    Row("assistant:ask", "POST", {**{p: 200 for p in PERSONAS}, "anonymous": 302, "student": 403, "other_student": 403}),
     # S2-09: password reset is public; a made-up token shows the "link doesn't work" page.
     Row("accounts:password_reset", "GET", PUBLIC),
     Row("accounts:password_reset_done", "GET", PUBLIC),
