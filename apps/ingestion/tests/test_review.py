@@ -1,4 +1,5 @@
 from decimal import Decimal
+from html.parser import HTMLParser
 
 import pytest
 from django.core.files.base import ContentFile
@@ -182,3 +183,98 @@ def test_review_of_applied_job_redirects(client, wizard, ready_job):
     client.force_login(wizard.instructor)
     resp = client.get(reverse("ingestion:review", args=[ready_job.pk]))
     assert resp.status_code == 302 and resp.url == reverse("ingestion:job", args=[ready_job.pk])
+
+
+# ---------- the review page's layout (redesign, 24 Dec) ----------
+
+
+class _ByClass(HTMLParser):
+    """The text inside every element carrying `css_class`, one string per element, in page order.
+    Text inside textareas counts (it is what the field shows); attributes do not."""
+
+    VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
+
+    def __init__(self, css_class):
+        super().__init__()
+        self.css_class, self.stack, self.open, self.found = css_class, [], [], []
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.VOID:
+            return
+        hit = self.css_class in (dict(attrs).get("class") or "").split()
+        if hit:
+            self.found.append([])
+            self.open.append(len(self.found) - 1)
+        self.stack.append(hit)
+
+    def handle_endtag(self, tag):
+        if tag not in self.VOID and self.stack and self.stack.pop():
+            self.open.pop()
+
+    def handle_data(self, data):
+        for i in self.open:
+            self.found[i].append(data)
+
+
+def texts(html, css_class):
+    parser = _ByClass(css_class)
+    parser.feed(html)
+    return [" ".join("".join(parts).split()) for parts in parser.found]
+
+
+def _review_html(client, wizard, job):
+    client.force_login(wizard.instructor)
+    return client.get(reverse("ingestion:review", args=[job.pk])).content.decode()
+
+
+def test_review_actions_sit_in_one_sticky_bar(client, wizard, ready_job):
+    html = _review_html(client, wizard, ready_job)
+    [bar] = texts(html, "pl-review-bar")
+    assert "Discard" in bar and "Save draft" in bar and "Apply to course" in bar
+    assert 'form="discard-form"' in html
+    assert f'formaction="{reverse("ingestion:apply", args=[ready_job.pk])}"' in html
+
+
+def test_every_weight_shows_where_it_came_from(client, wizard, ready_job):
+    html = _review_html(client, wizard, ready_job)
+    ai_cells = texts(html, "pl-cell--ai_suggested")
+    assert len(ai_cells) == 2 and all("AI-suggested" in t for t in ai_cells)
+    assert texts(html, "pl-cell--derived") and all("Derived" in t for t in texts(html, "pl-cell--derived"))
+    assert all("From the document" in t for t in texts(html, "pl-cell--document"))
+    # each AI weight is listed with its chip and the model's reason
+    reason = next(t for t in texts(html, "pl-ai-reason") if "LO 1 to PO 2" in t)
+    assert "✦ AI-suggested" in reason and "Design trade-offs need analysis." in reason
+
+
+def test_an_edited_weight_is_labelled_edited(client, wizard, draft):
+    draft.lo_po[1].origin, draft.lo_po[1].rationale = Origin.MANUAL, ""  # LO 1 to PO 2, changed by the instructor
+    job = IngestionJob.objects.create(
+        offering=wizard.offering,
+        kind=IngestionJob.Kind.SYLLABUS,
+        status=IngestionJob.Status.READY,
+        file=ContentFile(b"%PDF-1.4", name="x.pdf"),
+        original_filename="cse311.pdf",
+        created_by=wizard.instructor,
+        result={"draft": draft.to_json()},
+    )
+    html = _review_html(client, wizard, job)
+    [edited] = texts(html, "pl-cell--edited")
+    assert "Edited" in edited
+    assert len(texts(html, "pl-cell--ai_suggested")) == 1
+
+
+def test_outcomes_and_assessments_show_their_source_quote(client, wizard, ready_job):
+    html = _review_html(client, wizard, ready_job)
+    first_lo = texts(html, "pl-lo")[0]
+    assert "Explain design choices" in first_lo and "From the document" in first_lo
+    assert "Source in the syllabus" in first_lo and "Learn design choices…" in first_lo  # read on focus
+    assert 'title="Learn design choices…"' in html  # shown on hover
+    midterm = next(t for t in texts(html, "pl-assessment") if "Midterm 40%" in t)
+    assert "From the document" in midterm
+
+
+def test_check_before_applying_comes_first(client, wizard, ready_job):
+    html = _review_html(client, wizard, ready_job)
+    [check] = texts(html, "pl-review-check")
+    assert check.startswith("Check before applying") and "Course weights sum to 100%." in check
+    assert html.index("Check before applying") < html.index('id="lo-h"')
