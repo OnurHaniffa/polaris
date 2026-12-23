@@ -25,7 +25,7 @@
         <h2 class="h5" id="a-lo-title">Assessment → LO weights</h2>
         <p class="small text-body-secondary">How much each assessment measures each learning outcome, in percent (1–100).
           They don't need to add up to 100: a score divides by the sum of its weights anyway (policy P1).</p>
-        <form method="post" action="{% url 'outcomes:save_assessment_lo' offering_id=offering.pk %}" class="pl-grid-form" novalidate>
+        <form method="post" action="{% url 'outcomes:save_assessment_lo' offering_id=offering.pk %}" class="pl-grid-form" novalidate aria-label="Assessment to LO weights">
           {% csrf_token %}
           <input type="hidden" name="version" value="{{ mapping.a_lo_grid.version }}">
           {% if mapping.a_lo_grid.has_errors %}
@@ -52,7 +52,7 @@
             Editing a cell makes it yours.
           </p>
         {% endif %}
-        <form method="post" action="{% url 'outcomes:save_lo_po' offering_id=offering.pk %}" class="pl-grid-form" novalidate>
+        <form method="post" action="{% url 'outcomes:save_lo_po' offering_id=offering.pk %}" class="pl-grid-form" novalidate aria-label="LO to PO weights">
           {% csrf_token %}
           <input type="hidden" name="version" value="{{ mapping.lo_po_grid.version }}">
           {% if mapping.lo_po_grid.has_errors %}
