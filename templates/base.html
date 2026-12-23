@@ -35,7 +35,7 @@
       <header class="pl-appbar">
         <button type="button" class="pl-iconbtn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#pl-sidebar"
                 aria-controls="pl-sidebar" aria-label="Open navigation"><i class="bi bi-list" aria-hidden="true"></i></button>
-        <div class="pl-appbar__crumbs">{% block breadcrumbs %}{% endblock %}</div>
+        <div class="pl-appbar__crumbs">{% block breadcrumbs %}{% if offering and tabs %}{% include "includes/offering_crumbs.html" %}{% endif %}{% endblock %}</div>
         <div class="pl-appbar__actions">{% if assistant_enabled %}{% include "assistant/launcher.html" %}{% endif %}</div>
       </header>
   {% endif %}

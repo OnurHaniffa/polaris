@@ -10,7 +10,6 @@
 .pl-ai-mark { width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center;
   color: #fff; background: var(--pl-ai-gradient); font-size: 1rem; line-height: 1; }
 
-.pl-chip--bad { background: var(--pl-bad-soft); border-color: transparent; color: var(--pl-bad); }
 .pl-dot { font-size: .45rem; color: var(--pl-star); }
 
 /* ---------- review: the toolbar. Full width, right under the page head; sticks under the app bar. ---------- */

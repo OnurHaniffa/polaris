@@ -59,7 +59,12 @@ def nav_items_for(role: str | None, current_path: str) -> list[dict]:
     for label, name in NAV.get(role or "", []):
         url = safe_reverse(name)
         if url:
-            items.append({"label": label, "url": url, "active": current_path.startswith(url), "icon": ICONS.get(name, "circle")})
+            items.append({"label": label, "url": url, "active": False, "icon": ICONS.get(name, "circle")})
+    # One active item: the one whose URL is the longest prefix of the path (/department/terms/ is Terms, not
+    # Overview at /department/ as well).
+    matches = [item for item in items if current_path.startswith(item["url"])]
+    if matches:
+        max(matches, key=lambda item: len(item["url"]))["active"] = True
     return items
 
 

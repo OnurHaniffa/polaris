@@ -2,7 +2,6 @@
    and exports, compact filters on the canvas, KPI strip, then panels by role. Tokens and shared components
    (.pl-panel, .pl-kpi, .pl-po, .pl-track, .pl-ai-card…) live in polaris.css; heat-cell colours stay there too. */
 
-.dept-crumbs { --bs-breadcrumb-divider: "›"; }
 
 /* page head: title with the scope chip beside it; exports on the right, their results on a row below */
 .dept-titlerow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
@@ -90,11 +89,7 @@
 .dept-heat > .table-responsive + .dept-legend:last-child { padding-bottom: 14px; }
 .dept-course { white-space: nowrap; }
 
-/* A table that ends its panel is clipped to the panel's inner radius, so its square corners don't paint over
-   the rounded border. position: relative keeps absolutely positioned helpers (.visually-hidden) inside the
-   scroll area; without it they escape the clip and widen the whole page on phones. */
-#dashboard-body .pl-panel > .table-responsive { position: relative; }
-#dashboard-body .pl-panel > .table-responsive:last-child { border-radius: 0 0 13px 13px; }
+/* Tables that end a panel (rounded corners, contained .visually-hidden helpers) are handled in polaris.css. */
 
 /* phones: let names wrap so more of each table fits before it scrolls sideways inside its panel */
 @media (max-width: 600px) {
