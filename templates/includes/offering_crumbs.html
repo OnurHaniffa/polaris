@@ -1,0 +1,22 @@
+{% comment %}
+  App-bar breadcrumbs on every course page: "My courses › CSE 311 · Fall 2026 › Setup". base.html renders this by
+  default whenever the page has `offering` and `tabs` (the same context offering_header.html uses), so course pages
+  need no block of their own. Heads and admins come from the offerings list, everyone else from My courses.
+{% endcomment %}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumb">
+    {% if active_role == "head" or active_role == "admin" %}
+      <li class="breadcrumb-item"><a href="{% url 'catalog:offerings' %}">Offerings</a></li>
+    {% else %}
+      <li class="breadcrumb-item"><a href="{% url 'catalog:teaching' %}">My courses</a></li>
+    {% endif %}
+    {% for tab in tabs %}{% if tab.active %}
+      {% if forloop.first %}
+        <li class="breadcrumb-item active" aria-current="page">{{ offering.course.code }} · {{ offering.term.name }}</li>
+      {% else %}
+        <li class="breadcrumb-item"><a href="{{ tabs.0.url }}">{{ offering.course.code }} · {{ offering.term.name }}</a></li>
+        <li class="breadcrumb-item active" aria-current="page">{{ tab.label }}</li>
+      {% endif %}
+    {% endif %}{% endfor %}
+  </ol>
+</nav>

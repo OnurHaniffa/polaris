@@ -9,8 +9,6 @@
 .pl-chip--threshold .bi { color: var(--pl-star); }
 .pl-student-lead { margin-top: 14px; color: var(--pl-ink); font-size: .9375rem; line-height: 1.55; }
 @media (min-width: 768px) { .pl-student-lead { margin-left: 62px; } }  /* under the name, past the avatar */
-.pl-backlink { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--pl-muted); font-size: .8125rem; font-weight: 500; text-decoration: none; }
-.pl-backlink:hover { color: var(--pl-action); }
 
 /* ---------- layout: outcomes left; chart and courses right ---------- */
 .pl-student { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
@@ -97,7 +95,6 @@ a.pl-courselist__item:focus-visible { outline-offset: -2px; border-radius: 0; }
 .pl-po-detail__note { color: var(--pl-muted); font-size: .8rem; margin: 0; }
 .pl-panel > .pl-po-detail { padding: 18px; }
 .pl-po-page { max-width: 880px; }
-.pl-po-detail .pl-badge::before { display: none; }  /* score_badge already marks the state with ✓ / ↓ */
 
 /* ---------- course grades page ---------- */
 .pl-student-course { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }

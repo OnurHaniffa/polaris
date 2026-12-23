@@ -99,7 +99,7 @@
           <li><span class="pl-sheet-legend__ex" aria-hidden="true">EX</span>Excused</li>
         </ul>
         {% if perms_for.can_edit %}
-          <a class="btn btn-outline-primary btn-sm pl-sheet-upload" href="{% url 'grading:upload' offering_id=offering.pk %}"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>Upload Excel</a>
+          <a class="btn btn-outline-primary btn-sm pl-sheet-upload" href="{% url 'grading:upload' offering_id=offering.pk %}"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>Upload grades</a>
         {% endif %}
       </div>
     </div>

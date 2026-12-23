@@ -1,8 +1,29 @@
-{% load polaris %}
-<p class="small text-body-secondary">PO {{ po.number }} {{ po.short_name }} ·
-  {% if by == "cohort" %}cohort {{ key }}{% else %}term {{ key }}{% endif %} · threshold {{ threshold|weight }}</p>
+{% extends "base.html" %}
+{% load polaris static %}
+{% block title %}PO {{ po.number }} · {% if by == "cohort" %}cohort {{ key }}{% else %}term {{ key }}{% endif %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/lists.css' %}">{% endblock %}
+{% block breadcrumbs %}{% url 'reports:department' as overview_url %}{% with num=po.number|stringformat:"s" %}{% with here="PO "|add:num %}{% include "includes/department_crumbs.html" with here=here parent_label="Overview" parent_url=overview_url only %}{% endwith %}{% endwith %}{% endblock %}
+{% block content %}
+<header class="pl-pagehead">
+  <a href="{% url 'reports:department' %}" class="pl-backlink"><i class="bi bi-arrow-left" aria-hidden="true"></i>Department overview</a>
+  <div class="pl-pagehead__row">
+    <div>
+      <h1 class="pl-pagehead__title"><span class="pl-po pl-po--lg">PO {{ po.number }}</span> {{ po.short_name }}</h1>
+      <div class="pl-pagehead__meta">
+        <span class="pl-chip"><i class="bi bi-{% if by == 'cohort' %}people{% else %}calendar3{% endif %}" aria-hidden="true"></i>{% if by == "cohort" %}Cohort {{ key }}{% else %}Term {{ key }}{% endif %}</span>
+        <span class="pl-chip"><i class="bi bi-flag" aria-hidden="true"></i>Threshold {{ threshold|weight }}</span>
+      </div>
+    </div>
+  </div>
+</header>
+<section class="pl-panel pl-narrow" aria-labelledby="students-title">
+  <div class="pl-panel__head">
+    <h2 class="pl-panel__title" id="students-title">Students</h2>
+    {% if rows %}<span class="pl-panel__count">{{ rows|length }} student{{ rows|length|pluralize }}</span>{% endif %}
+  </div>
 {% if rows %}
-<table class="table table-sm">
+<div class="table-responsive">
+<table class="table table-sm align-middle pl-list">
   <thead><tr><th scope="col">Student</th><th scope="col" class="text-end">PO {{ po.number }}</th><th scope="col"><span class="visually-hidden">Attains</span></th></tr></thead>
   <tbody>
   {% for user, row in rows %}
@@ -10,11 +31,14 @@
       <td><a href="{% url 'reports:department_student' user.pk %}">{{ user.get_full_name }}</a>
         <span class="small text-body-secondary">{{ user.student_number }}</span></td>
       <td class="text-end pl-num">{{ row.score|score }}</td>
-      <td>{% if row.attains %}<span class="text-success">✓ attains</span>{% else %}<span class="text-danger">▼ below</span>{% endif %}</td>
+      <td>{% if row.attains %}<span class="pl-chip pl-chip--ok"><i class="bi bi-check2" aria-hidden="true"></i>attains</span>{% else %}<span class="pl-chip pl-chip--bad"><i class="bi bi-arrow-down" aria-hidden="true"></i>below</span>{% endif %}</td>
     </tr>
   {% endfor %}
   </tbody>
 </table>
+</div>
 {% else %}
-<p>No student has a score for this outcome here.</p>
+<div class="pl-panel__body"><p class="mb-0">No student has a score for this outcome here.</p></div>
 {% endif %}
+</section>
+{% endblock %}

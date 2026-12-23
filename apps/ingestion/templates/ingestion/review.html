@@ -64,9 +64,9 @@
         <span class="pl-chip pl-chip-document"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>From the document</span>
       </div>
       <div class="pl-panel__body">
-        <dl class="pl-facts">
+        <dl class="pl-ingest-facts">
           <div><dt>Code</dt><dd>{{ form.draft.course.code|default:"—" }}</dd></div>
-          <div class="pl-facts__wide"><dt>Title</dt><dd>{{ form.draft.course.title|default:"—" }}</dd></div>
+          <div class="pl-ingest-facts__wide"><dt>Title</dt><dd>{{ form.draft.course.title|default:"—" }}</dd></div>
           <div><dt>Credits</dt><dd>{{ form.draft.course.credits|floatformat:"-2"|default:"—" }}</dd></div>
           <div><dt>ECTS</dt><dd>{{ form.draft.course.ects|floatformat:"-2"|default:"—" }}</dd></div>
         </dl>

@@ -173,7 +173,7 @@ def test_sheet_has_toolbar_and_status_chips(course, client):
     toolbar = html[html.index('class="pl-sheet-toolbar') : html.index("<table")]
     assert "3 students" in toolbar
     upload_url = reverse("grading:upload", kwargs={"offering_id": offering.id})
-    assert re.search(rf'<a [^>]*href="{re.escape(upload_url)}"[^>]*>(?:\s|<[^>]+>)*Upload Excel', toolbar)
+    assert re.search(rf'<a [^>]*href="{re.escape(upload_url)}"[^>]*>(?:\s|<[^>]+>)*Upload grades', toolbar)
 
     thead = html[html.index("<thead") : html.index("</thead>")]
     heads = thead.split('<th scope="col"')[2:]  # [0] is before the row, [1] is the Student column

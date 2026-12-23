@@ -2,7 +2,7 @@
 <div class="pl-sidebar__inner">
   <div class="d-flex align-items-center justify-content-between">
     <a class="pl-brand" href="{% url 'home' %}">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.4 7.6 7.6 2.9-7.6 2.9L12 22.5l-2.4-7.6L2 12l7.6-2.9L12 1.5Z"/></svg>POlaris
+      {% include "includes/brand_mark.html" %}POlaris
     </a>
     <button type="button" class="pl-iconbtn d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#pl-sidebar" aria-label="Close navigation">
       <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -50,7 +50,7 @@
       </form>
     </div>
     <button type="button" class="pl-iconbtn" data-pl-theme-toggle aria-label="Switch between light and dark mode">
-      <i class="bi bi-moon-stars" aria-hidden="true"></i>
+      <i class="bi bi-moon-stars pl-theme-icon--light" aria-hidden="true"></i><i class="bi bi-sun pl-theme-icon--dark" aria-hidden="true"></i>
     </button>
   </div>
 </div>

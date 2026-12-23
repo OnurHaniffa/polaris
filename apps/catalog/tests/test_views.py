@@ -123,6 +123,18 @@ def test_po_delete_modal_partial_for_htmx(head_client, cse):
     assert "<nav" not in r.text and "Delete PO 11" in r.text
 
 
+def test_po_delete_full_page_shows_its_heading_once(head_client, cse):
+    """The page head carries the title; the modal header is only for the HTMX modal (redesign Task 7 review)."""
+    po_set = ProgramOutcomeSetFactory(program=cse, label="2023", effective_from_year=2020, is_active=True)
+    po = ProgramOutcomeFactory(po_set=po_set, number=11, short_name="Health & safety")
+    url = reverse("catalog:po_delete", kwargs={"po_id": po.pk})
+    page = head_client.get(url).text
+    assert page.count("Delete PO 11 · Health &amp; safety?") == 1
+    assert page.count("<h1") == 1 and 'class="modal-title' not in page
+    modal = head_client.get(url, headers={"HX-Request": "true"}).text
+    assert 'class="modal-title h5">Delete PO 11 · Health &amp; safety?</h2>' in modal
+
+
 def test_fresh_install_shows_eleven_official_pos(head_client):
     """B2 AC 1. Needs the S1-05 data migration, so it uses the migrated CSE program."""
     from apps.catalog.models import Program

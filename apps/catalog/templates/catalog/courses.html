@@ -1,12 +1,19 @@
 {% extends "catalog/department_base.html" %}
 {% load polaris %}
 {% block title %}Courses{% endblock %}
+{% block breadcrumbs %}{% include "includes/department_crumbs.html" with here="Courses" only %}{% endblock %}
+{% block page_title %}{{ program.code }} course catalog{% endblock %}
+{% block page_lead %}<p class="pl-pagehead__lead">The courses your program teaches. Each term's offerings are created from these.</p>{% endblock %}
 {% block department %}
-<div class="row g-4">
-  <div class="col-lg-8">
-    <h1 class="h3 mb-3">{{ program.code }} course catalog</h1>
+<div class="pl-split">
+  <section class="pl-panel" aria-labelledby="courses-title">
+    <div class="pl-panel__head">
+      <h2 class="pl-panel__title" id="courses-title">Courses</h2>
+      {% if courses %}<span class="pl-panel__count">{{ courses|length }} course{{ courses|length|pluralize }}</span>{% endif %}
+    </div>
     {% if courses %}
-      <table class="table align-middle">
+      <div class="table-responsive">
+      <table class="table align-middle pl-list">
         <thead><tr><th scope="col">Code</th><th scope="col">Title</th><th scope="col" class="text-end">Credits</th>
                    <th scope="col" class="text-end">ECTS</th><th scope="col"><span class="visually-hidden">Actions</span></th></tr></thead>
         <tbody>
@@ -21,19 +28,22 @@
         {% endfor %}
         </tbody>
       </table>
+      </div>
     {% else %}
+      <div class="pl-panel__body">
       {% include "includes/empty_state.html" with title="The catalog is empty" message="Add the courses your program teaches. You create a term's offerings from these." only %}
+      </div>
     {% endif %}
-  </div>
-  <div class="col-lg-4">
-    <div class="card"><div class="card-body">
-      <h2 class="h5">New course</h2>
+  </section>
+  <section class="pl-panel pl-formpanel" aria-labelledby="new-course-title">
+    <div class="pl-panel__head"><h2 class="pl-panel__title" id="new-course-title">New course</h2></div>
+    <div class="pl-panel__body">
       <form method="post" novalidate>
         {% csrf_token %}
         {% include "includes/form_fields.html" with form=form only %}
         <button class="btn btn-primary">Add course</button>
       </form>
-    </div></div>
-  </div>
+    </div>
+  </section>
 </div>
 {% endblock %}
