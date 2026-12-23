@@ -91,7 +91,9 @@ def test_one_bad_cell_saves_nothing(course, raw):
 
 
 def test_cell_from_another_course_is_rejected(course):
-    other_lo = LearningOutcomeFactory(offering=OfferingFactory(course__program=course.program, term=course.term), number=1)
+    other_lo = LearningOutcomeFactory(
+        offering=OfferingFactory(course__program=course.program, course__code="OTHER 1", term=course.term), number=1
+    )
     with pytest.raises(ValidationError) as exc:
         save_a_lo(course, {(course.midterm, other_lo): "50"})
     assert "isn't part of this course" in str(exc.value)

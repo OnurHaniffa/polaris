@@ -78,3 +78,14 @@ def test_fonts_and_icons_are_pinned(client):
 def test_nav_items_have_icons():
     items = nav_items_for("head", "/department/")
     assert items and all(item["icon"] for item in items)
+
+
+def test_setup_page_head_is_first_element_in_main(client):
+    from apps.core.tests.factories import CourseFactory, OfferingFactory
+
+    user, program = UserFactory(), ProgramFactory()
+    MembershipFactory(user=user, program=program, role="instructor")
+    offering = OfferingFactory(course=CourseFactory(program=program), instructors=[user])
+    client.force_login(user)
+    html = client.get(reverse("outcomes:setup", kwargs={"offering_id": offering.pk})).content.decode()
+    assert re.search(r"<main\b[^>]*>\s*<[^>]*\bpl-pagehead\b", html), "page head must be the first element in <main>"
