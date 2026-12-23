@@ -16,6 +16,8 @@
   --pl-action-soft: #EAF0FF;
   --pl-ai: #7A5AF5;              /* anything AI */
   --pl-ai-soft: #F1EDFF;
+  --pl-ai-text: #5F3FE0;         /* AI chip text: 5.59:1 on --pl-ai-soft */
+  --pl-appbar-h: 56px;
   --pl-star: #F2A400;            /* the logo's north star and the draft dot */
   /* semantic: text shades reach 4.5:1 on their soft background; *-bar shades are for bars, dots, icons */
   --pl-ok: #0B7A53;  --pl-ok-bar: #12B07A;  --pl-ok-soft: #E6F6EF;
@@ -72,6 +74,7 @@
   --pl-action-soft: #1C2742;
   --pl-ai: #B19CFF;
   --pl-ai-soft: #251F3F;
+  --pl-ai-text: #B19CFF;         /* 6.74:1 on --pl-ai-soft */
   --pl-star: #F5B83A;
   --pl-ok: #4ADE9F;  --pl-ok-bar: #2CC488;  --pl-ok-soft: #12291F;
   --pl-bad: #FF8A8F; --pl-bad-bar: #F2555A; --pl-bad-soft: #321A1C;
@@ -150,7 +153,7 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-iconbtn { border: 1px solid var(--pl-line); background: var(--pl-surface); color: var(--pl-muted); border-radius: var(--pl-radius); width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; }
 .pl-iconbtn:hover { color: var(--pl-ink); border-color: var(--pl-muted); }
 
-.pl-appbar { position: sticky; top: 0; z-index: 1020; display: flex; align-items: center; gap: 12px; min-height: 56px;
+.pl-appbar { position: sticky; top: 0; z-index: 1020; display: flex; align-items: center; gap: 12px; min-height: var(--pl-appbar-h);
   padding-block: 10px; padding-left: var(--pl-gutter); padding-right: max(28px, env(safe-area-inset-right, 0px));
   background: var(--pl-surface); border-bottom: 1px solid var(--pl-line); }
 .pl-appbar__crumbs { min-width: 0; flex: 1; }
@@ -178,6 +181,7 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-pagehead__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pl-tabs { display: flex; gap: 22px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
 .pl-tabs a { padding: 10px 2px; color: var(--pl-muted); text-decoration: none; font-weight: 500; font-size: .9rem; border-bottom: 2px solid transparent; white-space: nowrap; }
+.pl-tabs a:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .pl-tabs a:hover { color: var(--pl-ink); }
 .pl-tabs a.active { color: var(--pl-ink); border-bottom-color: var(--pl-action); }
 
@@ -206,7 +210,7 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-chip--ok { background: var(--pl-ok-soft); border-color: transparent; color: var(--pl-ok); }
 .pl-chip--warn, .pl-chip-draft { background: var(--pl-warn-soft); border-color: transparent; color: var(--pl-warn); }
 .pl-chip--muted { background: var(--pl-none-soft); border-color: transparent; color: var(--pl-none); }
-.pl-chip--ai, .pl-chip-ai { background: var(--pl-ai-soft); border-color: transparent; color: var(--pl-ai); }
+.pl-chip--ai, .pl-chip-ai { background: var(--pl-ai-soft); border-color: transparent; color: var(--pl-ai-text); }
 .pl-chip-derived { background: color-mix(in srgb, var(--pl-derived) 12%, transparent); border-color: transparent; color: var(--pl-derived); }
 .pl-chip-document { background: var(--pl-action-soft); border-color: transparent; color: var(--pl-action); }
 
@@ -335,7 +339,7 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-dropzone__hint { color: var(--bs-secondary-color); font-size: .875rem; }
 
 /* Syllabus review (S6-02): keep Save / Apply visible while scrolling a long syllabus. */
-.pl-sticky-actions { position: sticky; top: 0; z-index: 10; background: var(--bs-body-bg);
+.pl-sticky-actions { position: sticky; top: var(--pl-appbar-h); z-index: 1010; background: var(--pl-surface);
   padding: .5rem 0; border-bottom: 1px solid var(--bs-border-color-translucent); }
 
 /* S7-01 coverage heat map */
@@ -346,8 +350,13 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .heatmap td.heat-0 { background: transparent; color: var(--bs-secondary-color); }
 .heatmap td.heat-1 { background: color-mix(in srgb, var(--pl-primary) 12%, transparent); }
 .heatmap td.heat-2 { background: color-mix(in srgb, var(--pl-primary) 30%, transparent); }
-.heatmap td.heat-3 { background: color-mix(in srgb, var(--pl-primary) 65%, transparent); color: var(--bs-body-bg); }
-.heatmap td.heat-4 { background: color-mix(in srgb, var(--pl-primary) 85%, transparent); color: var(--bs-body-bg); }
+.heatmap td.heat-1, .heatmap td.heat-2 { color: var(--pl-ink); }  /* 13.7:1 and 10.4:1 light, 11.8:1 and 8.2:1 dark */
+/* Text colours are explicit per theme and measured against the tint composited over --pl-surface:
+   light heat-3 ink 5.60, heat-4 (90%) white 4.69; dark heat-3 white 4.82, heat-4 dark 5.64. */
+.heatmap td.heat-3 { background: color-mix(in srgb, var(--pl-primary) 65%, var(--pl-surface)); color: var(--pl-ink); }
+.heatmap td.heat-4 { background: color-mix(in srgb, var(--pl-primary) 90%, var(--pl-surface)); color: #fff; }
+[data-bs-theme="dark"] .heatmap td.heat-3 { color: #fff; }
+[data-bs-theme="dark"] .heatmap td.heat-4 { background: color-mix(in srgb, var(--pl-primary) 85%, var(--pl-surface)); color: #0E1218; }
 .heatmap td.heat-flag { background: color-mix(in srgb, var(--bs-warning) 30%, transparent); }
 
 /* Ask POlaris: opened from the app bar into a right-hand panel, styled as a chat */
@@ -364,3 +373,6 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-ask-compose textarea { border-radius: 12px; background: var(--pl-canvas); resize: none; }
 .pl-ask-send { border: 0; border-radius: 999px; padding: 6px 16px; background: var(--pl-ink); color: var(--pl-surface); font-weight: 600; font-size: .85rem; }
 .pl-ask-send:hover { filter: brightness(1.15); color: var(--pl-surface); }
+
+/* utilities */
+.min-w-0 { min-width: 0; }

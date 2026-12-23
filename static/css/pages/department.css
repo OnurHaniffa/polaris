@@ -1,0 +1,110 @@
+/* Department overview (reports/department.html). Layout from the approved mockup: page head with scope chip
+   and exports, compact filters on the canvas, KPI strip, then panels by role. Tokens and shared components
+   (.pl-panel, .pl-kpi, .pl-po, .pl-track, .pl-ai-card…) live in polaris.css; heat-cell colours stay there too. */
+
+.dept-crumbs { --bs-breadcrumb-divider: "›"; }
+
+/* page head: title with the scope chip beside it; exports on the right, their results on a row below */
+.dept-titlerow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.dept-scope { display: flex; flex-wrap: wrap; gap: 6px; }
+.dept-exports .btn-outline-primary { --bs-btn-color: var(--pl-ink); --bs-btn-hover-color: var(--pl-ink); --bs-btn-hover-bg: var(--pl-surface-2);
+  --bs-btn-hover-border-color: var(--pl-muted); --bs-btn-active-color: var(--pl-ink); --bs-btn-active-bg: var(--pl-surface-2);
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; }
+.dept-exports .btn-outline-primary::before { font-family: "bootstrap-icons"; font-weight: 400; line-height: 1; color: var(--pl-muted); content: "\f356"; }
+.dept-exports form[action*="/pdf/"] .btn::before { content: "\f63e"; }      /* bi-file-earmark-pdf */
+.dept-exports form[action*="/xlsx/"] .btn::before { content: "\f389"; }     /* bi-file-earmark-spreadsheet */
+.dept-exports > div { justify-content: flex-end; }
+.dept-exports #export-results:not(:empty) { flex-basis: 100%; align-items: flex-end; }
+
+/* filters: compact controls on the canvas right under the page head */
+.dept-filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: -8px 0 10px; }
+.dept-filter { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 2px 0 10px; border: 1px solid var(--pl-line);
+  border-radius: var(--pl-radius); background: var(--pl-surface); color: var(--pl-muted); font-size: .82rem; }
+.dept-filter:focus-within { border-color: var(--pl-action); box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.dept-filter label { margin: 0; white-space: nowrap; }
+.dept-filter .form-select { width: auto; min-width: 0; height: 30px; border: 0; padding: 0 28px 0 0; background-color: transparent;
+  background-position: right 8px center; color: var(--pl-ink); font-size: .82rem; font-weight: 600; box-shadow: none; }
+.dept-filter .form-select:focus, .dept-filter .form-select:focus-visible { box-shadow: none; outline: 0; }
+.dept-filter--check { padding: 0 12px 0 10px; margin: 0; min-height: 0; }
+.dept-filter--check .form-check-input { float: none; margin: 0; }
+.dept-filter--check .form-check-input:focus { box-shadow: none; }
+.dept-filter--check label { color: var(--pl-ink); font-weight: 500; cursor: pointer; }
+.dept-apply { height: 34px; }
+
+/* the body: one column of blocks; two-column rows collapse under 1100px */
+#dashboard-body { display: grid; gap: 18px; max-width: 1360px; }
+.dept-status { margin: 0; color: var(--pl-muted); font-size: .8125rem; }
+.dept-row { display: grid; gap: 18px; align-items: start; }
+.dept-row--main { grid-template-columns: minmax(0, 1fr) 320px; }
+.dept-row--split { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+@media (max-width: 1100px) { .dept-row--main, .dept-row--split { grid-template-columns: minmax(0, 1fr); } }
+
+.dept-kpi-icon { font-size: 1.2rem; margin-right: 6px; vertical-align: 2px; }
+.pl-kpi__value small { margin-left: 1px; }
+
+/* tables inside panels */
+.dept-muted { color: var(--pl-muted); }
+.dept-table { font-size: .875rem; }
+.dept-table > :not(caption) > * > * { padding-block: 9px; }
+.dept-table > :not(caption) > * > :last-child { padding-right: 18px; }
+.dept-table > tbody > tr:last-child > * { border-bottom: 0; }
+.dept-table tbody th { font-weight: 500; }
+.dept-po-name { white-space: nowrap; }
+.dept-po-name .pl-po { margin-right: 6px; }
+.dept-bar { display: flex; align-items: center; gap: 10px; min-width: 190px; }
+.dept-bar__label { white-space: nowrap; font-size: .82rem; font-weight: 500; }
+.dept-title-meta { color: var(--pl-muted); font-weight: 500; }
+.dept-sub { color: var(--pl-muted); font-size: .78rem; font-weight: 400; margin-top: 1px; }
+.dept-mini { display: flex; align-items: center; gap: 8px; }
+.dept-mini .pl-track { flex: none; width: 90px; }
+.dept-mini .pl-track__fill { background: var(--pl-action); }
+.dept-mini .pl-track.is-done .pl-track__fill { background: var(--pl-ok-bar); }
+.dept-ok { color: var(--pl-ok); font-weight: 500; }
+.dept-bad { color: var(--pl-bad); font-weight: 500; }
+.dept-warn { color: var(--pl-warn); }
+
+/* needs attention */
+.dept-attention { display: grid; gap: 10px; padding-top: 4px; }
+.dept-flag { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 10px 12px;
+  border-radius: 10px; background: var(--pl-warn-soft); font-size: .85rem; }
+.dept-flag > .bi { color: var(--pl-warn); margin-top: 1px; }
+.dept-flag b { font-weight: 600; display: block; }
+.dept-flag__why { display: block; color: var(--pl-muted); font-size: .78rem; }
+.dept-allclear { display: flex; gap: 8px; margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--pl-ok-soft); color: var(--pl-ok); font-size: .85rem; }
+.pl-ai-card .btn { justify-self: start; }
+
+/* heat map: compact centred cells (the shared 18px panel padding is for text tables) */
+.dept-heat .heatmap { margin-bottom: 0; font-size: .85rem; }
+.dept-heat .heatmap > :not(caption) > * > * { padding: 7px 10px; }
+.dept-heat .heatmap > :not(caption) > * > :first-child { padding-left: 18px; }
+.dept-heat .heatmap > :not(caption) > * > :last-child { padding-right: 18px; }
+.dept-heat .heatmap tbody th { font-weight: 600; }
+.dept-heat .heatmap abbr { text-decoration: none; cursor: help; }
+.dept-heat .heatmap tfoot > tr > * { border-top: 1px solid var(--pl-line); border-bottom: 0; }
+.dept-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 18px 0; color: var(--pl-muted); font-size: .75rem; }
+.dept-legend__scale { border-collapse: separate; border-spacing: 3px 0; }
+.dept-legend__scale td { width: 18px; height: 10px; padding: 0; border-radius: 3px; }
+.dept-legend__sep { margin: 0 2px; }
+.dept-flaglist { display: flex; flex-wrap: wrap; gap: 4px 18px; list-style: none; margin: 0; padding: 8px 18px 16px; color: var(--pl-muted); font-size: .78rem; }
+.dept-flaglist strong { color: var(--pl-ink); font-weight: 600; }
+.dept-heat > .table-responsive + .dept-legend:last-child { padding-bottom: 14px; }
+.dept-course { white-space: nowrap; }
+
+/* A table that ends its panel is clipped to the panel's inner radius, so its square corners don't paint over
+   the rounded border. position: relative keeps absolutely positioned helpers (.visually-hidden) inside the
+   scroll area; without it they escape the clip and widen the whole page on phones. */
+#dashboard-body .pl-panel > .table-responsive { position: relative; }
+#dashboard-body .pl-panel > .table-responsive:last-child { border-radius: 0 0 13px 13px; }
+
+/* phones: let names wrap so more of each table fits before it scrolls sideways inside its panel */
+@media (max-width: 600px) {
+  .dept-po-name { white-space: normal; min-width: 150px; }
+  .dept-bar { min-width: 140px; }
+  .dept-course { white-space: normal; min-width: 130px; }
+  .dept-course span { display: block; font-size: .75rem; }
+  .dept-titlerow .pl-pagehead__title { width: 100%; }
+  /* attainment: the PO chip alone on phones (names are in the PO performance table); still read aloud */
+  .dept-po-name--compact { min-width: 0; }
+  .dept-po-name--compact .dept-muted { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+}
+.dept-table .pl-badge { white-space: nowrap; }

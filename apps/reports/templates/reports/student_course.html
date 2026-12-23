@@ -1,38 +1,55 @@
 {% extends "base.html" %}
-{% load polaris %}
+{% load static polaris %}
 
 {% block title %}{{ offering.course.code }} · my grades{% endblock %}
 
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/student.css' %}">{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item"><a href="{% url 'student:profile' %}">My profile</a></li>
+    <li class="breadcrumb-item active" aria-current="page">{{ offering.course.code }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
 {% block content %}
-<a href="{% url 'student:profile' %}" class="d-inline-block mb-3">&larr; My profile</a>
-<h1 class="h3">{{ offering.course.code }} {{ offering.course.title }}
-  <small class="text-body-secondary">{{ offering.term.name }}</small></h1>
+<header class="pl-pagehead">
+  <a href="{% url 'student:profile' %}" class="pl-backlink"><i class="bi bi-arrow-left" aria-hidden="true"></i>My profile</a>
+  <h1 class="pl-pagehead__title">{{ offering.course.code }} · {{ offering.course.title }}</h1>
+  <div class="pl-pagehead__meta">
+    <span class="pl-chip"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ offering.term.name }}</span>
+    {% if in_progress %}<span class="pl-chip pl-chip--warn"><i class="bi bi-hourglass-split" aria-hidden="true"></i>In progress</span>{% endif %}
+    {% if superseded %}<span class="pl-chip pl-chip--muted"><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Retaken</span>{% endif %}
+  </div>
+  {% if in_progress %}
+    <p class="pl-pagehead__lead">This course is in progress. Scores change as more assessments are published.</p>
+  {% endif %}
+  {% if superseded %}
+    <p class="pl-pagehead__lead">You retook this course later. These grades stay visible, but only the latest attempt counts toward your PO scores.</p>
+  {% endif %}
+</header>
 
-{% if in_progress %}
-  <div class="alert alert-warning py-2">This course is in progress. Scores change as more assessments are published.</div>
-{% endif %}
-{% if superseded %}
-  <div class="alert alert-secondary py-2">You retook this course later. These grades stay visible, but only the latest attempt counts toward your PO scores.</div>
-{% endif %}
-
-<div class="row g-4">
-  <div class="col-md-6">
-    <h2 class="h5">Assessments</h2>
+<div class="pl-student-course">
+  <section class="pl-panel" aria-labelledby="assessments-title">
+    <div class="pl-panel__head"><h2 class="pl-panel__title" id="assessments-title">Assessments</h2></div>
+    <div class="table-responsive">
     <table class="table align-middle pl-scores">
       <thead><tr><th scope="col">Assessment</th><th scope="col" class="text-end">Mark</th><th scope="col" class="text-end">Out of 100</th></tr></thead>
       <tbody>
         {% for r in assessment_rows %}
           <tr>
-            <td>{{ r.assessment.name }} <span class="small text-body-secondary">{{ r.assessment.get_kind_display }}</span></td>
+            <td>{{ r.assessment.name }} <span class="pl-student-course__desc">{{ r.assessment.get_kind_display }}</span></td>
             {% if r.state == "scored" %}
               <td class="text-end">{{ r.raw|weight }} / {{ r.assessment.max_score|weight }}</td>
-              <td class="text-end">{{ r.normalised|score }}</td>
+              <td class="text-end fw-semibold">{{ r.normalised|score }}</td>
             {% elif r.state == "excused" %}
-              <td class="text-end" colspan="2"><span class="badge text-bg-info">Excused</span></td>
+              <td class="text-end" colspan="2"><span class="pl-chip"><i class="bi bi-slash-circle" aria-hidden="true"></i>Excused</span></td>
             {% elif r.state == "missing" %}
               <td class="text-end" colspan="2"><span class="text-body-secondary">No grade</span></td>
             {% else %}
-              <td class="text-end" colspan="2"><span class="text-body-secondary">Not published yet</span></td>
+              <td class="text-end" colspan="2"><span class="pl-chip pl-chip--muted"><i class="bi bi-hourglass" aria-hidden="true"></i>Not published yet</span></td>
             {% endif %}
           </tr>
         {% empty %}
@@ -40,16 +57,18 @@
         {% endfor %}
       </tbody>
     </table>
-  </div>
-  <div class="col-md-6">
-    <h2 class="h5">Learning outcomes</h2>
+    </div>
+  </section>
+  <section class="pl-panel" aria-labelledby="los-title">
+    <div class="pl-panel__head"><h2 class="pl-panel__title" id="los-title">Learning outcomes</h2></div>
+    <div class="table-responsive">
     <table class="table align-middle pl-scores">
       <thead><tr><th scope="col">LO</th><th scope="col" class="text-end">Score</th><th scope="col" class="w-25">Evidence</th></tr></thead>
       <tbody>
         {% for lo, ns in lo_rows %}
           <tr>
-            <td><span class="fw-semibold">LO {{ lo.number }}</span> <span class="small">{{ lo.description }}</span></td>
-            <td class="text-end">{{ ns.score|score }}</td>
+            <td><span class="fw-semibold">LO {{ lo.number }}</span> <span class="pl-student-course__desc">{{ lo.description }}</span></td>
+            <td class="text-end fw-semibold">{{ ns.score|score }}</td>
             <td>{% if ns.score is not None %}{% include "includes/coverage_bar.html" with coverage=ns.coverage only %}{% endif %}</td>
           </tr>
         {% empty %}
@@ -57,6 +76,7 @@
         {% endfor %}
       </tbody>
     </table>
-  </div>
+    </div>
+  </section>
 </div>
 {% endblock %}

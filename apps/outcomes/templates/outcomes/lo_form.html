@@ -1,8 +1,8 @@
 {% extends "base.html" %}
 {% block title %}{% if lo %}Edit LO {{ lo.number }}{% else %}New learning outcome{% endif %}{% endblock %}
 {% block content %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
 <div style="max-width: 48rem">
-  {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
   <h2 class="h4 mb-3">{% if lo %}Edit LO {{ lo.number }}{% else %}New learning outcome{% endif %}</h2>
   <form method="post" novalidate>
     {% csrf_token %}

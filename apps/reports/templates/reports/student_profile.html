@@ -1,38 +1,82 @@
 {% extends "base.html" %}
-{% load polaris %}
+{% load static polaris %}
 
 {% block title %}{% if is_self %}My PO profile{% else %}{{ student.get_full_name }}: PO profile{% endif %}{% endblock %}
 
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/student.css' %}">{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumb">
+    {% if is_self %}
+      <li class="breadcrumb-item active" aria-current="page">My profile</li>
+    {% else %}
+      <li class="breadcrumb-item"><a href="{% url 'reports:department' %}">Department</a></li>
+      <li class="breadcrumb-item active" aria-current="page">{{ student.get_full_name }}</li>
+    {% endif %}
+  </ol>
+</nav>
+{% endblock %}
+
 {% block content %}
-<div class="d-flex flex-wrap align-items-baseline justify-content-between mb-3 gap-2">
-  <h1 class="h3 mb-0">
-    {% if is_self %}My program outcomes{% else %}{{ student.get_full_name }}{% endif %}
-  </h1>
-  {% if program %}
-    <span class="text-body-secondary">
-      {{ program.code }} · {{ po_set.label }} · threshold {{ threshold|score }}
-      {% if student.student_number %} · {{ student.student_number }}{% endif %}
-    </span>
+{# Page head: who this is, which curriculum the scores are measured against, and the threshold. #}
+<header class="pl-pagehead">
+  <div class="pl-student-id">
+    <span class="pl-avatar pl-student-id__avatar" aria-hidden="true">{{ student.first_name|slice:":1"|upper }}{{ student.last_name|slice:":1"|upper }}</span>
+    <div class="min-w-0">
+      <p class="pl-student-id__eyebrow">{% if is_self %}My program outcomes{% else %}Student profile{% endif %}</p>
+      <h1 class="pl-pagehead__title">{{ student.get_full_name }}</h1>
+      {% if program %}
+        <div class="pl-pagehead__meta">
+          {% for m in student.memberships.all %}{% if m.role == "student" and m.program_id == program.id %}
+            <span class="pl-chip"><i class="bi bi-mortarboard" aria-hidden="true"></i>{{ program.code }} · Cohort {{ m.cohort_year }}</span>
+          {% endif %}{% endfor %}
+          {% if po_set %}<span class="pl-chip"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>{{ po_set.label }}</span>{% endif %}
+          {% if student.student_number %}<span class="pl-chip"><i class="bi bi-person-vcard" aria-hidden="true"></i><span class="visually-hidden">Student number </span>{{ student.student_number }}</span>{% endif %}
+          {% if threshold is not None %}<span class="pl-chip pl-chip--threshold"><i class="bi bi-flag" aria-hidden="true"></i>Threshold {{ threshold|score }}</span>{% endif %}
+        </div>
+      {% endif %}
+    </div>
+  </div>
+  {# The summary speaks to the student ("Your strongest outcome …"), so a head viewing it does not get it. #}
+  {% if is_self and has_any_score and summary %}
+    <p class="pl-pagehead__lead pl-student-lead">{{ summary|join:" " }}</p>
   {% endif %}
-</div>
+</header>
 
 {% if not program %}
   {% include "includes/empty_state.html" with title="No program yet" message="This account isn't registered as a student in any program. Ask the department office to add you." only %}
 {% elif not has_any_score %}
-  {% include "includes/empty_state.html" with title="No published grades yet" message="Your scores appear here as soon as an instructor publishes the first assessment of one of your courses. Nothing you see here is ever a draft." only %}
+  <div class="mb-4">
+    {% include "includes/empty_state.html" with title="No published grades yet" message="Your scores appear here as soon as an instructor publishes the first assessment of one of your courses. Nothing you see here is ever a draft." only %}
+  </div>
 {% endif %}
 
 {% if program %}
-<div class="row g-4">
-  <div class="col-lg-7 order-lg-2">
+<div class="pl-student">
+  <section class="pl-panel pl-student__pos" aria-labelledby="po-list-title">
+    <div class="pl-panel__head">
+      <div>
+        <h2 class="pl-panel__title" id="po-list-title">Program outcomes</h2>
+        <p id="po-table-help" class="pl-panel__note">
+          Click an outcome to see which courses and learning outcomes produce its score.
+          "Evidence" is the share of the planned weight that already has published grades.
+        </p>
+      </div>
+      {% if threshold is not None %}
+        <p class="pl-key" aria-hidden="true">
+          <span class="pl-key__item pl-key__item--ok"><i class="bi bi-check-lg"></i>at or above {{ threshold|score }}</span>
+          <span class="pl-key__item pl-key__item--below"><i class="bi bi-arrow-down"></i>below</span>
+        </p>
+      {% endif %}
+    </div>
     <div class="table-responsive">
-      <table class="table table-hover align-middle pl-scores" aria-describedby="po-table-help">
+      <table class="table align-middle pl-porows" aria-describedby="po-table-help">
         <thead>
           <tr>
             <th scope="col">PO</th>
-            <th scope="col">Outcome</th>
+            <th scope="col">Outcome and evidence</th>
             <th scope="col" class="text-end">Score</th>
-            <th scope="col" class="w-25">Evidence</th>
           </tr>
         </thead>
         <tbody>
@@ -43,22 +87,33 @@
               {% url "reports:department_student_po" student.id row.po.id as detail_url %}
             {% endif %}
             <tr>
-              <td class="fw-semibold">{{ row.po.number }}</td>
+              <td class="pl-porows__num"><span class="pl-po">{{ row.po.number }}</span></td>
               <td>
-                <a href="{{ detail_url }}"
-                   hx-get="{{ detail_url }}" hx-target="#po-drawer-body" hx-swap="innerHTML"
-                   data-bs-toggle="offcanvas" data-bs-target="#po-drawer"
-                   title="{{ row.po.description }}">{{ row.po.short_name }}</a>
+                <div class="pl-porow">
+                  <a class="pl-porow__name" href="{{ detail_url }}"
+                     hx-get="{{ detail_url }}" hx-target="#po-drawer-body" hx-swap="innerHTML"
+                     data-bs-toggle="offcanvas" data-bs-target="#po-drawer"
+                     title="{{ row.po.description }}">{{ row.po.short_name }}</a>
+                  {% if row.score is None %}
+                    <span class="pl-evidence pl-evidence--none">No courses have contributed to this outcome yet</span>
+                  {% else %}
+                    <span class="pl-evidence" title="Evidence {{ row.coverage|pct }}: share of the planned weight with a published grade">
+                      <span class="pl-track" role="progressbar" aria-label="Evidence for PO {{ row.po.number }}"
+                            aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ row.coverage|pct|cut:'%' }}">
+                        <span class="pl-track__fill" style="width: {{ row.coverage|pct }}"></span>
+                      </span>
+                      <span class="pl-evidence__label">{{ row.coverage|pct }} · {{ row.course_count }} course{{ row.course_count|pluralize }}</span>
+                    </span>
+                  {% endif %}
+                </div>
               </td>
               <td class="text-end">
-                {% include "includes/score_badge.html" with value=row.score threshold=threshold only %}
-              </td>
-              <td>
-                {% if row.score is None %}
-                  <span class="text-body-secondary small">No courses have contributed to this outcome yet</span>
+                {% if row.attained is None %}
+                  <span class="pl-pill pl-pill--none" title="No evidence yet">—<span class="visually-hidden"> no evidence yet</span></span>
+                {% elif row.attained %}
+                  <span class="pl-pill pl-pill--ok"><i class="bi bi-check-lg" aria-hidden="true"></i>{{ row.score|score }}<span class="visually-hidden"> attained</span></span>
                 {% else %}
-                  {% include "includes/coverage_bar.html" with coverage=row.coverage only %}
-                  <span class="small text-body-secondary">{{ row.course_count }} course{{ row.course_count|pluralize }}</span>
+                  <span class="pl-pill pl-pill--below"><i class="bi bi-arrow-down" aria-hidden="true"></i>{{ row.score|score }}<span class="visually-hidden"> below threshold</span></span>
                 {% endif %}
               </td>
             </tr>
@@ -66,44 +121,57 @@
         </tbody>
       </table>
     </div>
-    <p id="po-table-help" class="small text-body-secondary">
-      Click an outcome to see which courses and learning outcomes produce its score.
-      "Evidence" is the share of the planned weight that already has published grades.
-    </p>
-  </div>
+  </section>
 
-  <div class="col-lg-5 order-lg-1">
-    <div class="pl-chart-box" style="height: 420px">
-      <canvas id="po-chart" role="img"
-              aria-label="Bar chart of the {{ rows|length }} program outcome scores. The same numbers are in the table."></canvas>
+  <section class="pl-panel pl-student__chart" aria-labelledby="po-chart-title">
+    <div class="pl-panel__head">
+      <div>
+        <h2 class="pl-panel__title" id="po-chart-title">Scores at a glance</h2>
+        <p class="pl-panel__note">Each bar is one outcome, out of 100.</p>
+      </div>
+      {% if threshold is not None %}
+        <span class="pl-key"><span class="pl-key__line" aria-hidden="true"></span>Threshold {{ threshold|score }}</span>
+      {% endif %}
+    </div>
+    <div class="pl-panel__body">
+      <div class="pl-chart-box pl-student__chartbox" style="--pl-bars: {{ rows|length }}">
+        <canvas id="po-chart" role="img"
+                aria-label="Bar chart of the {{ rows|length }} program outcome scores. The same numbers are in the table."></canvas>
+      </div>
     </div>
     {{ chart|json_script:"po-chart-data" }}
-  </div>
+  </section>
+
+  <section class="pl-panel pl-student__courses" aria-labelledby="courses-title">
+    <div class="pl-panel__head">
+      <h2 class="pl-panel__title" id="courses-title">Courses</h2>
+      {% if courses %}<span class="pl-panel__note">{{ courses|length }} course{{ courses|length|pluralize }}</span>{% endif %}
+    </div>
+    {% if courses %}
+      <ul class="pl-courselist">
+        {% for c in courses %}
+          <li>
+            {% if is_self %}<a class="pl-courselist__item" href="{% url 'student:course' c.offering.id %}">{% else %}<div class="pl-courselist__item">{% endif %}
+              <span class="pl-courselist__text">
+                <span class="pl-courselist__title"><b>{{ c.offering.course.code }}</b> {{ c.offering.course.title }}</span>
+                <span class="pl-courselist__term">{{ c.offering.term.name }}</span>
+              </span>
+              <span class="pl-courselist__chips">
+                {% if c.in_progress %}<span class="pl-chip pl-chip--warn"><i class="bi bi-hourglass-split" aria-hidden="true"></i>In progress</span>{% endif %}
+                {% if c.superseded %}<span class="pl-chip pl-chip--muted" title="You retook this course later. Only the latest attempt counts toward PO scores."><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Retaken</span>{% endif %}
+              </span>
+              {% if is_self %}<i class="bi bi-chevron-right pl-courselist__go" aria-hidden="true"></i>{% endif %}
+            {% if is_self %}</a>{% else %}</div>{% endif %}
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="pl-panel__body text-body-secondary mb-0">You're not enrolled in any course yet.</p>
+    {% endif %}
+  </section>
 </div>
 
-<h2 class="h5 mt-4">Courses</h2>
-{% if courses %}
-  <ul class="list-group mb-4">
-    {% for c in courses %}
-      <li class="list-group-item d-flex justify-content-between align-items-center">
-        <span>
-          {% if is_self %}<a href="{% url 'student:course' c.offering.id %}">{% endif %}
-            {{ c.offering.course.code }} {{ c.offering.course.title }}
-          {% if is_self %}</a>{% endif %}
-          <span class="text-body-secondary">· {{ c.offering.term.name }}</span>
-        </span>
-        <span>
-          {% if c.in_progress %}<span class="badge text-bg-warning">In progress</span>{% endif %}
-          {% if c.superseded %}<span class="badge text-bg-secondary" title="You retook this course later. Only the latest attempt counts toward PO scores.">Retaken</span>{% endif %}
-        </span>
-      </li>
-    {% endfor %}
-  </ul>
-{% else %}
-  <p class="text-body-secondary">You're not enrolled in any course yet.</p>
-{% endif %}
-
-<div class="offcanvas offcanvas-end" tabindex="-1" id="po-drawer" aria-labelledby="po-drawer-title">
+<div class="offcanvas offcanvas-end pl-po-drawer" tabindex="-1" id="po-drawer" aria-labelledby="po-drawer-title">
   <div class="offcanvas-header">
     <h2 class="offcanvas-title h5" id="po-drawer-title">Where this number comes from</h2>
     <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
@@ -118,7 +186,120 @@
 {% block scripts %}
 {% if program %}
 <script>
-  document.addEventListener("DOMContentLoaded", () => Polaris.poBarChart("po-chart", "po-chart-data"));
+  // PO bar chart. Every colour comes from the CSS tokens, and is read again when the theme changes, so the
+  // chart is right in light and dark mode. Bars are action blue; the dashed star-amber line is the threshold.
+  document.addEventListener("DOMContentLoaded", function () {
+    const canvas = document.getElementById("po-chart");
+    const source = document.getElementById("po-chart-data");
+    if (!canvas || !source || typeof Chart === "undefined") return;
+    const data = JSON.parse(source.textContent);
+    if (!data || !data.values) return;  // a program without a PO set has no chart data
+    const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const read = () => ({
+      bar: token("--pl-action"), threshold: token("--pl-star"), grid: token("--pl-line"),
+      muted: token("--pl-muted"), ink: token("--pl-ink"), surface: token("--pl-surface"), font: token("--pl-font"),
+    });
+    let c = read();
+
+    // Draws the threshold line and a value at the end of each bar ("No evidence" where there is no bar).
+    const overlay = {
+      id: "plOverlay",
+      afterDatasetsDraw(chart) {
+        const { ctx, chartArea } = chart;
+        const x = chart.scales.x.getPixelForValue(data.threshold);
+        ctx.save();
+        ctx.strokeStyle = c.threshold;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(x, chartArea.top);
+        ctx.lineTo(x, chartArea.bottom);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.textBaseline = "middle";
+        data.values.forEach((value, i) => {
+          const y = chart.scales.y.getPixelForValue(i);
+          if (value === null) {
+            ctx.font = `400 12px ${c.font}`;
+            ctx.fillStyle = c.muted;
+            ctx.textAlign = "left";
+            ctx.fillText("No evidence", chartArea.left + 6, y);
+            return;
+          }
+          const label = value.toFixed(1);
+          const end = chart.scales.x.getPixelForValue(value);
+          ctx.font = `600 12px ${c.font}`;
+          const inside = end + 6 + ctx.measureText(label).width > chartArea.right;
+          const at = inside ? end - 6 : end + 6;
+          ctx.textAlign = inside ? "right" : "left";
+          if (!inside) {  // a halo in the panel colour keeps the number readable where it crosses the threshold line
+            ctx.lineWidth = 4;
+            ctx.lineJoin = "round";
+            ctx.strokeStyle = c.surface;
+            ctx.strokeText(label, at, y);
+          }
+          ctx.fillStyle = inside ? c.surface : c.ink;
+          ctx.fillText(label, at, y);
+        });
+        ctx.restore();
+      },
+    };
+
+    const options = () => ({
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: false,
+      layout: { padding: { right: 4 } },
+      scales: {
+        x: {
+          min: 0, max: 100,
+          ticks: { stepSize: 20, color: c.muted, font: { family: c.font, size: 11 } },
+          grid: { color: c.grid, drawTicks: false },
+          border: { display: false },
+        },
+        y: {
+          ticks: { color: c.ink, font: { family: c.font, size: 12, weight: 500 } },
+          grid: { display: false },
+          border: { color: c.grid },
+        },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: c.ink, titleColor: c.surface, bodyColor: c.surface,
+          titleFont: { family: c.font, weight: 600 }, bodyFont: { family: c.font },
+          padding: 10, cornerRadius: 8, displayColors: false,
+          callbacks: {
+            title: (items) => `${items[0].label} · ${data.names[items[0].dataIndex]}`,
+            label: (item) => (item.raw === null ? "No evidence yet" : item.raw.toFixed(1)),
+          },
+        },
+      },
+    });
+
+    const chart = new Chart(canvas, {
+      type: "bar",
+      data: {
+        labels: data.labels,
+        datasets: [{
+          label: "Score", data: data.values, backgroundColor: c.bar,
+          borderRadius: 4, barPercentage: 0.72, categoryPercentage: 0.9, maxBarThickness: 18,
+        }],
+      },
+      options: options(),
+      plugins: [overlay],
+    });
+
+    function repaint() {
+      c = read();
+      chart.data.datasets[0].backgroundColor = c.bar;
+      chart.options = options();
+      chart.update("none");
+    }
+    new MutationObserver(repaint).observe(document.documentElement, { attributes: true, attributeFilter: ["data-bs-theme"] });
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(repaint);  // Geist may arrive after the first draw
+  });
 </script>
 {% endif %}
 {% endblock %}

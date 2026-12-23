@@ -1,0 +1,78 @@
+/* Course pages (redesign task 4): the overview layout and the setup stepper.
+   The stepper (templates/includes/setup_checklist.html) is shared by the overview, setup and results pages, so
+   all three link this file. Tokens and shared components come from polaris.css; no raw colours here. */
+
+/* ---------- overview: stepper on the left, syllabus card and facts on the right ---------- */
+.pl-course { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; max-width: 1360px; }
+.pl-course__side { display: grid; gap: 18px; min-width: 0; }
+.pl-course .pl-setup { margin-bottom: 0; }
+@media (max-width: 1199.98px) { .pl-course { grid-template-columns: minmax(0, 1fr); } }
+
+.pl-syllabus { padding: 18px; gap: 10px; }
+.pl-syllabus .pl-ai-card__title { font-size: 1rem; }
+.pl-syllabus__mark { font-size: 1.05rem; line-height: 1; }
+.pl-syllabus .pl-btn-ai { justify-self: start; text-decoration: none; margin-top: 2px; }
+
+.pl-facts { margin: 0; padding: 0 18px 8px; }
+.pl-facts > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--pl-line); }
+.pl-facts dt { font-weight: 500; font-size: .8125rem; color: var(--pl-muted); }
+.pl-facts dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pl-facts dd.pl-facts__num { align-items: baseline; gap: 6px; }
+.pl-facts__big { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+.pl-facts__unit { color: var(--pl-muted); font-size: .8125rem; }
+.pl-facts__people { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
+.pl-facts__people li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pl-facts .pl-avatar { width: 26px; height: 26px; font-size: .68rem; }
+
+/* ---------- setup stepper (shared) ---------- */
+.pl-setup { margin-bottom: 24px; }
+.pl-setup__count { color: var(--pl-muted); font-size: .8125rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.pl-setup__track { flex: none; width: 100%; height: 6px; margin: 2px 0 4px; }
+.pl-setup__track .pl-track__fill { background: var(--pl-action); transition: width .3s ease; }
+.pl-setup__track--complete .pl-track__fill { background: var(--pl-ok-bar); }
+
+.pl-steps { list-style: none; margin: 0; padding: 4px 0 8px; }
+.pl-step { --pad: 12px; position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: var(--pad) 18px; }
+.pl-step__num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: .8125rem; font-weight: 600;
+  border: 1.5px solid var(--pl-line); background: var(--pl-surface); color: var(--pl-muted); position: relative; z-index: 1; }
+.pl-step--done .pl-step__num { background: var(--pl-ok-soft); border-color: transparent; color: var(--pl-ok); }
+.pl-step--next .pl-step__num { background: var(--pl-action-soft); border-color: var(--pl-action); color: var(--pl-action); }
+/* the line joining one step's circle to the next one's */
+.pl-step:not(:last-child)::before { content: ""; position: absolute; left: calc(18px + 13px); width: 2px; border-radius: 2px;
+  top: calc(var(--pad) + 28px + 4px); bottom: calc(4px - var(--pad)); background: var(--pl-line); }
+.pl-step--done:not(:last-child)::before { background: color-mix(in srgb, var(--pl-ok-bar) 45%, var(--pl-line)); }
+
+.pl-step__body { min-width: 0; padding-top: 3px; }
+.pl-step__name { font-weight: 500; line-height: 1.45; }
+.pl-step__name a { color: var(--pl-ink); text-decoration: none; }
+.pl-step__name a:hover { color: var(--pl-action); text-decoration: underline; text-underline-offset: 3px; }
+.pl-step__hint { display: block; color: var(--pl-muted); font-size: .8125rem; line-height: 1.4; margin-top: 1px; }
+.pl-step__state { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 10px; padding-top: 4px; font-size: .8125rem; color: var(--pl-muted); white-space: nowrap; }
+.pl-step__state .bi { font-size: .95rem; }
+.pl-step--done .pl-step__state { color: var(--pl-ok); font-weight: 500; }
+.pl-step__go { --bs-btn-padding-y: 3px; --bs-btn-padding-x: 10px; --bs-btn-font-size: .8125rem; margin-top: -4px; }
+
+/* the next step stands out a little: a soft action-blue wash behind its row */
+.pl-step--next { background: linear-gradient(90deg, color-mix(in srgb, var(--pl-action-soft) 70%, transparent), transparent 70%); }
+.pl-step--next .pl-step__name a { color: var(--pl-action); }
+
+@media (max-width: 575.98px) {
+  .pl-step { grid-template-columns: 28px minmax(0, 1fr); }
+  .pl-step__state { grid-column: 2; justify-content: flex-start; padding-top: 0; }
+  .pl-step__go { margin-top: 0; }
+}
+
+/* Compact: the setup and results pages show the steps as one row of five (no hints, no action button) */
+@media (min-width: 768px) {
+  .pl-steps--row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 2px 10px 14px; gap: 6px; }
+  .pl-steps--row .pl-step { --pad: 8px; grid-template-columns: 28px minmax(0, 1fr); padding: 8px; border-radius: 10px; gap: 2px 10px; }
+  .pl-steps--row .pl-step::before { display: none; }
+  .pl-steps--row .pl-step__name { font-size: .875rem; line-height: 1.35; }
+  .pl-steps--row .pl-step__state { grid-column: 2; justify-content: flex-start; padding-top: 0; white-space: normal; }
+  .pl-steps--row .pl-step--next { background: var(--pl-action-soft); }
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .pl-steps--row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) { .pl-setup__track .pl-track__fill { transition: none; } }
