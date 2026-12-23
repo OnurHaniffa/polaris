@@ -1,0 +1,44 @@
+name: CD
+
+# Continuous deployment: every push to main (a merged release PR) runs the full CI again, and only if it
+# passes, deploys that exact commit to Railway production. "Run workflow" can redeploy main by hand.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false   # never cancel a deploy half-way; queue the next one
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci                 # skipped when lint or tests fail
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://web-production-153e9.up.railway.app
+    env:
+      RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}   # a Railway *project* token for polaris / production
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the deploy token is set
+        run: |
+          if [ -z "$RAILWAY_TOKEN" ]; then
+            echo "::error::RAILWAY_TOKEN secret is missing (Settings → Secrets and variables → Actions)"
+            exit 1
+          fi
+      - name: Deploy to Railway
+        # Node is preinstalled on GitHub's Ubuntu runners; the CLI version is pinned.
+        run: npx --yes @railway/cli@4.27.5 up --ci --service web --environment production --message "CD ${GITHUB_SHA::7}"
+      - name: Smoke test the live site
+        run: |
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' https://web-production-153e9.up.railway.app/healthz || true)
+            if [ "$code" = "200" ]; then echo "healthz 200 after $((i*10))s"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::the site did not answer /healthz with 200 within 5 minutes"; exit 1
