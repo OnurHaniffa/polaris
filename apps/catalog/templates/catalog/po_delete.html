@@ -1,11 +1,12 @@
 {% extends "catalog/department_base.html" %}
 {% block title %}Delete PO {{ po.number }}{% endblock %}
 {% block breadcrumbs %}{% url 'catalog:po_set' set_id=po.po_set_id as set_url %}{% with num=po.number|stringformat:"s" %}{% with here="Delete PO "|add:num %}{% include "includes/department_crumbs.html" with here=here parent_label=po.po_set.label parent_url=set_url only %}{% endwith %}{% endwith %}{% endblock %}
-{% block page_title %}Delete PO {{ po.number }}{% endblock %}
+{% block page_title %}Delete PO {{ po.number }} · {{ po.short_name }}?{% endblock %}
 {% block department %}
 <div class="pl-panel pl-narrow">
   {% partialdef confirm inline %}
-  <div class="modal-header"><h2 class="modal-title h5">Delete PO {{ po.number }} · {{ po.short_name }}?</h2></div>
+  {# The full page's head already shows this title; the header is only for the HTMX modal. #}
+  {% if request.htmx %}<div class="modal-header"><h2 class="modal-title h5">Delete PO {{ po.number }} · {{ po.short_name }}?</h2></div>{% endif %}
   <div class="modal-body">
     {% if used_by %}
       <div class="alert alert-danger mb-0" role="alert">
