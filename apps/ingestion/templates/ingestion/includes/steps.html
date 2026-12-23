@@ -1,0 +1,6 @@
+{# Where the instructor is in "set up from the syllabus". Param: current (1 upload, 2 reading, 3 review). #}
+<ol class="pl-steps" aria-label="Setting up from the syllabus">
+  <li{% if current == 1 %} aria-current="step"{% elif current > 1 %} class="is-done"{% endif %}><span class="pl-steps__n">{% if current > 1 %}<i class="bi bi-check2" aria-hidden="true"></i><span class="visually-hidden">Done:</span>{% else %}1{% endif %}</span>Upload the syllabus</li>
+  <li{% if current == 2 %} aria-current="step"{% elif current > 2 %} class="is-done"{% endif %}><span class="pl-steps__n">{% if current > 2 %}<i class="bi bi-check2" aria-hidden="true"></i><span class="visually-hidden">Done:</span>{% else %}2{% endif %}</span>The AI reads it</li>
+  <li{% if current == 3 %} aria-current="step"{% endif %}><span class="pl-steps__n">3</span>You review and apply</li>
+</ol>

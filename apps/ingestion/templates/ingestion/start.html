@@ -1,44 +1,68 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Set up from syllabus · {{ offering.course.code }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/ingestion.css' %}">{% endblock %}
 {% block content %}
 {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
 
-<h2 class="h4">Set up this course from its syllabus</h2>
-<p class="text-body-secondary">We read the file, find the learning outcomes, assessments and any outcome mapping,
-  and show you everything to review. <strong>Nothing is saved to the course until you click Apply.</strong></p>
+<div class="pl-ingest">
+  {% include "ingestion/includes/steps.html" with current=1 only %}
 
-{% if has_setup %}
-  <div class="alert alert-warning" role="alert">
-    This course already has learning outcomes or assessments. You can still upload a syllabus, but applying it
-    will <strong>replace</strong> the current setup, and that is only allowed while the course has no grades.
-  </div>
-{% endif %}
+  <section class="pl-ai-card pl-upload" aria-labelledby="upload-h">
+    <div class="pl-upload__head">
+      <span class="pl-ai-mark" aria-hidden="true">✦</span>
+      <div>
+        <h2 id="upload-h" class="pl-upload__title">Set up this course from its syllabus</h2>
+        <p class="pl-ai-card__lead">We read the file, find the learning outcomes, assessments and any outcome mapping,
+          and show you everything to review. <strong>Nothing is saved to the course until you click Apply.</strong></p>
+      </div>
+    </div>
 
-<form method="post" enctype="multipart/form-data" class="card card-body mb-4" novalidate>
-  {% csrf_token %}
-  {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
-  <label class="pl-dropzone" data-dropzone for="{{ form.file.id_for_label }}">
-    <span class="pl-dropzone__title">Drop the syllabus here, or click to choose a file</span>
-    <span class="pl-dropzone__hint">{{ form.file.help_text }}</span>
-    <span class="pl-dropzone__name" data-dropzone-name aria-live="polite"></span>
-    {{ form.file }}
-  </label>
-  {% for err in form.file.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
-  <div class="d-flex flex-wrap gap-2 mt-3">
-    <button type="submit" class="btn btn-primary">Read syllabus</button>
-    <a class="btn btn-link" href="{% url 'outcomes:setup' offering_id=offering.pk %}">Set up manually instead</a>
-  </div>
-</form>
+    {% if has_setup %}
+      <div class="pl-flag" role="alert"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>
+        <div>This course already has learning outcomes or assessments. You can still upload a syllabus, but applying it
+          will <strong>replace</strong> the current setup, and that is only allowed while the course has no grades.</div>
+      </div>
+    {% endif %}
 
-{% if recent_jobs %}
-<h3 class="h5">Earlier uploads</h3>
-<ul class="list-group mb-4">
-  {% for j in recent_jobs %}
-  <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
-    <span>{{ j.original_filename }} · {{ j.created_at|date:"j M, H:i" }}</span>
-    <a href="{% url 'ingestion:job' job_id=j.pk %}" class="badge text-bg-light text-decoration-none">{{ j.get_status_display }}</a>
-  </li>
-  {% endfor %}
-</ul>
-{% endif %}
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+      <label class="pl-dropzone" data-dropzone for="{{ form.file.id_for_label }}">
+        <i class="bi bi-file-earmark-arrow-up pl-dropzone__icon" aria-hidden="true"></i>
+        <span class="pl-dropzone__title">Drop the syllabus here, or click to choose a file</span>
+        <span class="pl-dropzone__hint">{{ form.file.help_text }}</span>
+        <span class="pl-dropzone__name" data-dropzone-name aria-live="polite"></span>
+        {{ form.file }}
+      </label>
+      {% for err in form.file.errors %}<div class="invalid-feedback d-block">{{ err }}</div>{% endfor %}
+      <div class="pl-upload__actions">
+        <button type="submit" class="pl-btn-ai"><span aria-hidden="true">✦</span>Read syllabus</button>
+        <a class="btn btn-link" href="{% url 'outcomes:setup' offering_id=offering.pk %}">Set up manually instead</a>
+      </div>
+    </form>
+  </section>
+
+  {% if recent_jobs %}
+  <section class="pl-panel" aria-labelledby="recent-h">
+    <div class="pl-panel__head"><h3 id="recent-h" class="pl-panel__title">Earlier uploads</h3></div>
+    <ul class="pl-uploads">
+      {% for j in recent_jobs %}
+      <li>
+        <i class="bi bi-file-earmark-text" aria-hidden="true"></i>
+        <span class="pl-uploads__file">
+          <a href="{% url 'ingestion:job' job_id=j.pk %}">{{ j.original_filename }}</a>
+          <span class="pl-uploads__when">{{ j.created_at|date:"j M, H:i" }}</span>
+        </span>
+        {% if j.status == "ready" %}<span class="pl-chip pl-chip-document"><i class="bi bi-eye" aria-hidden="true"></i>{{ j.get_status_display }}</span>
+        {% elif j.status == "applied" %}<span class="pl-chip pl-chip--ok"><i class="bi bi-check2" aria-hidden="true"></i>{{ j.get_status_display }}</span>
+        {% elif j.status == "failed" %}<span class="pl-chip pl-chip--bad"><i class="bi bi-x-circle" aria-hidden="true"></i>{{ j.get_status_display }}</span>
+        {% elif j.status == "discarded" %}<span class="pl-chip pl-chip--muted"><i class="bi bi-trash3" aria-hidden="true"></i>{{ j.get_status_display }}</span>
+        {% else %}<span class="pl-chip pl-chip--ai"><i class="bi bi-hourglass-split" aria-hidden="true"></i>{{ j.get_status_display }}</span>{% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+  </section>
+  {% endif %}
+</div>
 {% endblock %}
