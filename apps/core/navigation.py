@@ -24,6 +24,18 @@ NAV = {
     "admin": [("Offerings", "catalog:offerings"), ("Django admin", "admin:index")],
 }
 
+# Bootstrap Icons name (without "bi-") per nav target, shown in the sidebar.
+ICONS = {
+    "student:profile": "person-badge",
+    "catalog:teaching": "journal-bookmark",
+    "reports:department": "grid-1x2",
+    "catalog:offerings": "collection",
+    "catalog:terms": "calendar3",
+    "catalog:courses": "book",
+    "catalog:outcomes": "bullseye",
+    "admin:index": "gear",
+}
+
 # Each tab: (label, url name). Tabs whose view doesn't exist yet are hidden.
 OFFERING_TABS = [
     ("Overview", "catalog:offering"),
@@ -47,7 +59,7 @@ def nav_items_for(role: str | None, current_path: str) -> list[dict]:
     for label, name in NAV.get(role or "", []):
         url = safe_reverse(name)
         if url:
-            items.append({"label": label, "url": url, "active": current_path.startswith(url)})
+            items.append({"label": label, "url": url, "active": current_path.startswith(url), "icon": ICONS.get(name, "circle")})
     return items
 
 

@@ -1,17 +1,21 @@
-{# Use with: offering, tabs, perms_for. Every offering page shows the same header. #}
-<header class="mb-4">
-  <p class="text-body-secondary mb-1">{{ offering.term.name }} · Section {{ offering.section }}</p>
-  <h1 class="h3 mb-2">{{ offering.course.code }} · {{ offering.course.title }}
-    {% if perms_for.is_closed %}
-      <span class="badge text-bg-secondary align-middle fs-6">🔒 Term closed: read-only</span>
-    {% endif %}
-  </h1>
-  <ul class="nav nav-tabs">
+{# Use with: offering, tabs, perms_for. Every course page opens with this page head: title, term chips, tabs. #}
+<header class="pl-pagehead">
+  <div class="pl-pagehead__row">
+    <div>
+      <h1 class="pl-pagehead__title">{{ offering.course.code }} · {{ offering.course.title }}</h1>
+      <div class="pl-pagehead__meta">
+        <span class="pl-chip"><i class="bi bi-calendar3" aria-hidden="true"></i>{{ offering.term.name }} · Section {{ offering.section }}</span>
+        {% if perms_for.is_closed %}
+          <span class="pl-chip pl-chip--muted"><i class="bi bi-lock" aria-hidden="true"></i>Term closed: read-only</span>
+        {% else %}
+          <span class="pl-chip pl-chip--ok"><i class="bi bi-circle-fill" style="font-size:.45rem" aria-hidden="true"></i>Open</span>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <nav class="pl-tabs" aria-label="Course pages">
     {% for tab in tabs %}
-      <li class="nav-item">
-        <a class="nav-link{% if tab.active %} active{% endif %}" href="{{ tab.url }}"
-           {% if tab.active %}aria-current="page"{% endif %}>{{ tab.label }}</a>
-      </li>
+      <a href="{{ tab.url }}"{% if tab.active %} class="active" aria-current="page"{% endif %}>{{ tab.label }}</a>
     {% endfor %}
-  </ul>
+  </nav>
 </header>
