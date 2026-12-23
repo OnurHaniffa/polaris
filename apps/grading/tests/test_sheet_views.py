@@ -137,3 +137,22 @@ def test_closed_term_renders_disabled_inputs(course, client):
     response = client.get(reverse("grading:sheet", kwargs={"offering_id": offering.id}))
     assert b"Grades are read-only" in response.content
     assert b"disabled" in response.content
+
+
+def test_each_cell_has_one_class_attribute_and_no_stray_text(course, client):
+    # A duplicated `class="grade-cell"` line after the <td> tag printed itself as text in every cell.
+    offering, instructor = course
+    _big_class(offering, students=2, assessments=2)
+    client.force_login(instructor)
+    html = client.get(reverse("grading:sheet", kwargs={"offering_id": offering.id})).content.decode()
+    assert html.count('class="grade-cell') == 4
+    assert '>\n    class="grade-cell' not in html
+
+
+def test_history_hint_sits_with_the_sheet_instructions(course, client):
+    # It used to render above the course header, outside the page layout.
+    offering, instructor = course
+    _big_class(offering, students=1, assessments=1)
+    client.force_login(instructor)
+    html = client.get(reverse("grading:sheet", kwargs={"offering_id": offering.id})).content.decode()
+    assert html.index("Right-click a cell") > html.index("Type a score and press")
