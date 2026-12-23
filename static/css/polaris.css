@@ -178,12 +178,15 @@
 
 /* S7-01 coverage heat map */
 .heatmap .num { font-variant-numeric: tabular-nums; min-width: 2.75rem; }
-.heat-0 { background: transparent; color: var(--bs-secondary-color); }
-.heat-1 { background: color-mix(in srgb, var(--pl-primary) 12%, transparent); }
-.heat-2 { background: color-mix(in srgb, var(--pl-primary) 30%, transparent); }
-.heat-3 { background: color-mix(in srgb, var(--pl-primary) 65%, transparent); color: #fff; }
-.heat-4 { background: color-mix(in srgb, var(--pl-primary) 85%, transparent); color: #fff; }
-.heat-flag { background: color-mix(in srgb, var(--bs-warning) 30%, transparent); }
+/* Bootstrap paints table cells with `.table > :not(caption) > * > *` (more specific than a single
+   class), so the levels are scoped to .heatmap td to win. Dark levels use the page background as text
+   colour so they stay readable in both themes. */
+.heatmap td.heat-0 { background: transparent; color: var(--bs-secondary-color); }
+.heatmap td.heat-1 { background: color-mix(in srgb, var(--pl-primary) 12%, transparent); }
+.heatmap td.heat-2 { background: color-mix(in srgb, var(--pl-primary) 30%, transparent); }
+.heatmap td.heat-3 { background: color-mix(in srgb, var(--pl-primary) 65%, transparent); color: var(--bs-body-bg); }
+.heatmap td.heat-4 { background: color-mix(in srgb, var(--pl-primary) 85%, transparent); color: var(--bs-body-bg); }
+.heatmap td.heat-flag { background: color-mix(in srgb, var(--bs-warning) 30%, transparent); }
 
 /* Ask POlaris (assistant panel) */
 .pl-ask-launch {
