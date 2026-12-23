@@ -196,6 +196,9 @@
 }
 .pl-ask-launch:hover, .pl-ask-launch:focus-visible { background: var(--pl-ai); color: var(--pl-surface); filter: brightness(1.1); }
 .pl-ask-panel { width: min(440px, 100vw); }
+/* Room under the last row of every page, so the fixed launcher never sits on a button (e.g. Save at
+   the bottom of the mapping forms). Bootstrap's py-4 is !important, so this has to be too. */
+.pl-has-launcher { padding-bottom: 5.5rem !important; }
 .pl-ask-starter { border: 1px solid var(--pl-border); color: var(--pl-ai); text-align: left; }
 .pl-ask-q { align-self: flex-end; max-width: 90%; margin-left: auto; padding: .5rem .75rem; border-radius: .75rem;
   background: var(--pl-primary); color: var(--pl-surface); }
