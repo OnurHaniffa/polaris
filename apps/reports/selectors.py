@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 
 from django.db.models import Count, Exists, IntegerField, OuterRef, Q, Subquery, Value
 from django.db.models.functions import Coalesce
@@ -326,16 +326,62 @@ def department_context(program: Program, *, terms, include_open_terms: bool, coh
         )
     except ProgramOutcomeSet.DoesNotExist:
         attainment = None
+    summaries = program_po_summary(program, terms=terms, include_open_terms=include_open_terms, cohort=cohort)
+    coverage = coverage_matrix(program, terms=terms)
     return {
         "program": program,
         "threshold": program.attainment_threshold,
-        "summaries": program_po_summary(program, terms=terms, include_open_terms=include_open_terms, cohort=cohort),
-        "coverage": coverage_matrix(program, terms=terms),
+        "summaries": summaries,
+        "coverage": coverage,
         "completion_term": current,
         "completion": completion,
         "completion_done": sum(1 for r in completion if r.fully_published),
         "attainment": attainment,
+        "kpis": department_kpis(summaries, coverage, completion, program.attainment_threshold),
     }
+
+
+@dataclass(frozen=True)
+class DepartmentKPIs:
+    """The four numbers at the top of the department overview, from data the page already shows."""
+
+    avg_score: Decimal | None  # mean of the per-PO averages in the table; POs without evidence left out
+    n_pos_scored: int
+    attaining: int  # Σ students at or above the threshold, over all POs (the table's bars added up)
+    with_evidence: int  # Σ students with evidence, over all POs
+    rate: Decimal | None  # attaining / with_evidence, as a percentage
+    attention: tuple[ProgramOutcome, ...]  # flagged in the heat map, or averaging below the threshold
+    published: int  # courses this term with every assessment published
+    courses: int
+    closest: CompletionRow | None  # the course nearest to fully published (most of its assessments out)
+
+
+ONE_DECIMAL = Decimal("0.1")
+
+
+def department_kpis(summaries, coverage, completion, threshold: Decimal) -> DepartmentKPIs:
+    """Pure: no queries. Rounded like every displayed score (0.1, half up)."""
+    means = [s.mean for s in summaries if s.mean is not None]
+    attaining = sum(s.n_attaining for s in summaries)
+    with_evidence = sum(s.n_evidence for s in summaries)
+
+    attention = {t.po.number: t.po for t in coverage.flagged}
+    for s in summaries:
+        if s.mean is not None and s.mean < threshold:
+            attention.setdefault(s.po.number, s.po)
+
+    unfinished = [r for r in completion if not r.fully_published and r.n_published > 0]
+    return DepartmentKPIs(
+        avg_score=(sum(means, ZERO) / len(means)).quantize(ONE_DECIMAL, rounding=ROUND_HALF_UP) if means else None,
+        n_pos_scored=len(means),
+        attaining=attaining,
+        with_evidence=with_evidence,
+        rate=(Decimal(100 * attaining) / with_evidence).quantize(ONE_DECIMAL, rounding=ROUND_HALF_UP) if with_evidence else None,
+        attention=tuple(attention[n] for n in sorted(attention)),
+        published=sum(1 for r in completion if r.fully_published),
+        courses=len(completion),
+        closest=max(unfinished, key=lambda r: r.published_share, default=None),
+    )
 
 
 def completion_term() -> Term | None:
