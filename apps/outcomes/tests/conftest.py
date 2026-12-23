@@ -33,7 +33,9 @@ def course(db):
         ends_on=date(2027, 1, 15),
         status=Term.Status.OPEN,
     )
-    offering = OfferingFactory(course=CourseFactory(program=program, code="CSE 311"), term=term)
+    # Not "CSE …": tests add more courses to this program, and CourseFactory numbers those "CSE {100 + n}" across
+    # the whole session, so a fixed "CSE 311" collided with the unique (program, code) whenever n reached 211.
+    offering = OfferingFactory(course=CourseFactory(program=program, code="TST 311"), term=term)
     teacher = UserFactory(email="can.aydin@test.edu")
     MembershipFactory(user=teacher, program=program, role="instructor")
     offering.instructors.add(teacher)
