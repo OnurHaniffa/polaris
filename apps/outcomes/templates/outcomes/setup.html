@@ -2,8 +2,7 @@
 {% load polaris %}
 {% block title %}Setup · {{ offering.course.code }}{% endblock %}
 {% block content %}
-<div>
-  {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
   {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=can_manage_enrollment only %}
 
   <div class="row g-4">
@@ -131,5 +130,4 @@
       </section>
     </div>
   </div>
-</div>
 {% endblock %}
