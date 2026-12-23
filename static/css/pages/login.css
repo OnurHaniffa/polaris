@@ -1,0 +1,25 @@
+/* Login and password pages (redesign Task 7): the first screen the professor sees. Bare page (no frame): the brand,
+   one line on what POlaris is, the form in a white panel. Tokens and .pl-panel / .pl-brand come from polaris.css. */
+
+.pl-login { width: 100%; max-width: 400px; margin: 0 auto; display: grid; gap: 22px; }
+.pl-login__head { display: grid; justify-items: center; gap: 10px; text-align: center; }
+.pl-login__brand { font-size: 1.6rem; gap: 10px; padding: 0; }
+.pl-login__brand svg { width: 30px; height: 30px; }
+.pl-login__lead { margin: 0; max-width: 34ch; color: var(--pl-muted); font-size: .95rem; line-height: 1.5; text-wrap: balance; }
+
+.pl-login__panel { padding: 26px 26px 20px; box-shadow: 0 1px 2px rgba(23, 32, 51, .04); }
+.pl-login__title { font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; margin: 0 0 18px; }
+.pl-login__panel .form-label { font-weight: 500; font-size: .875rem; margin-bottom: 6px; }
+.pl-login__panel .form-control { padding: 9px 12px; }
+.pl-login__submit { --bs-btn-padding-y: 9px; --bs-btn-font-size: .9375rem; margin-top: 4px; }
+.pl-login__panel p { color: var(--pl-muted); font-size: .9rem; }
+.pl-login__link { margin: 14px 0 0; text-align: center; font-size: .875rem; }
+.pl-login__link a { text-decoration: none; }
+.pl-login__link a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pl-login__note { margin: 0; color: var(--pl-muted); font-size: .8rem; text-align: center; text-wrap: balance; }
+
+@media (max-width: 575.98px) {
+  .pl-login { gap: 18px; }
+  .pl-login__panel { padding: 22px 18px 18px; }
+}
+.pl-login__ok { color: var(--pl-ok); }
