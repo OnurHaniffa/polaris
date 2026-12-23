@@ -1,12 +1,26 @@
 {% extends "base.html" %}
 {% block title %}Export{% endblock %}
 {% block content %}
-  <h1 class="h4">{{ export.get_kind_display }} ({{ export.get_fmt_display }})</h1>
-  {% partial status %}
+  <header class="pl-pagehead">
+    {% if export.offering %}
+      <a href="{% url 'reports:results' offering_id=export.offering.pk %}" class="pl-backlink"><i class="bi bi-arrow-left" aria-hidden="true"></i>{{ export.offering.course.code }} results</a>
+    {% elif export.program %}
+      <a href="{% url 'reports:department' %}" class="pl-backlink"><i class="bi bi-arrow-left" aria-hidden="true"></i>Department overview</a>
+    {% endif %}
+    <h1 class="pl-pagehead__title">{{ export.get_kind_display }} ({{ export.get_fmt_display }})</h1>
+    <div class="pl-pagehead__meta">
+      {% if export.offering %}<span class="pl-chip"><i class="bi bi-journal-bookmark" aria-hidden="true"></i>{{ export.offering.course.code }} · {{ export.offering.term.name }}</span>{% endif %}
+      <span class="pl-chip"><i class="bi bi-clock" aria-hidden="true"></i>Requested {{ export.created_at|date:"j M, H:i" }}</span>
+    </div>
+  </header>
+  <section class="pl-panel pl-export" aria-label="Export status">
+    <div class="pl-export__icon" aria-hidden="true"><i class="bi bi-file-earmark-{% if export.fmt == 'pdf' %}pdf{% else %}spreadsheet{% endif %}"></i></div>
+    {% partial status %}
+  </section>
 {% endblock %}
 
 {% partialdef status %}
-<div class="export-status d-flex align-items-center gap-2" role="status" aria-live="polite"
+<div class="export-status d-flex flex-wrap align-items-center gap-2" role="status" aria-live="polite"
      {% if export.status == "pending" or export.status == "running" %}
        hx-get="{% url 'reports:export_status' export.pk %}" hx-trigger="every 2s" hx-swap="outerHTML"
      {% endif %}>

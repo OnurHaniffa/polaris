@@ -1,13 +1,18 @@
 {% extends "catalog/department_base.html" %}
 {% block title %}Edit {{ course.code }}{% endblock %}
+{% block breadcrumbs %}{% url 'catalog:courses' as courses_url %}{% with here="Edit "|add:course.code %}{% include "includes/department_crumbs.html" with here=here parent_label="Courses" parent_url=courses_url only %}{% endwith %}{% endblock %}
+{% block page_title %}Edit {{ course.code }}{% endblock %}
 {% block department %}
-<div style="max-width: 36rem">
-  <h1 class="h3 mb-3">Edit {{ course.code }}</h1>
-  <form method="post" novalidate>
-    {% csrf_token %}
-    {% include "includes/form_fields.html" with form=form only %}
-    <button class="btn btn-primary">Save</button>
-    <a class="btn btn-link" href="{% url 'catalog:courses' %}">Cancel</a>
-  </form>
-</div>
+<section class="pl-panel pl-formpanel pl-narrow">
+  <div class="pl-panel__body pl-panel__body--top">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include "includes/form_fields.html" with form=form only %}
+      <div class="pl-formactions">
+        <button class="btn btn-primary">Save</button>
+        <a class="btn btn-link" href="{% url 'catalog:courses' %}">Cancel</a>
+      </div>
+    </form>
+  </div>
+</section>
 {% endblock %}

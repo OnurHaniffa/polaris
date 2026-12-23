@@ -6,12 +6,13 @@
 {% endcomment %}
 {% block title %}Can't change this{% endblock %}
 {% block content %}
-<div class="mx-auto py-5" style="max-width: 40rem;">
-  <h1 class="h3">You can't change this right now</h1>
-  <p class="lead">
+<div class="pl-panel pl-panel__body pl-panel__body--top mx-auto my-4 text-center" style="max-width: 36rem">
+  <div class="pl-empty-mark mb-2" aria-hidden="true"><i class="bi bi-lock"></i></div>
+  <h1 class="h4">You can't change this right now</h1>
+  <p class="lead fs-6">
     {% if exception %}{{ exception }}{% else %}You can look at this page, but you aren't allowed to change it.{% endif %}
   </p>
-  <p class="text-body-secondary">Everything is still visible. Only changes are blocked.</p>
+  <p class="text-body-secondary small">Everything is still visible. Only changes are blocked.</p>
   <a class="btn btn-primary" href="javascript:history.back()">Go back</a>
 </div>
 {% endblock %}
