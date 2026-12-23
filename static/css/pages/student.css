@@ -1,0 +1,110 @@
+/* Student pages: PO profile, "where this number comes from" and the course grades page (redesign Task 3).
+   Phone-first: students open these on their phones, so everything is one column until 992px. Uses the
+   tokens and components from polaris.css only; no raw colours here. */
+
+/* ---------- page head ---------- */
+.pl-student-id { display: flex; align-items: flex-start; gap: 14px; min-width: 0; }
+.pl-student-id__avatar { width: 48px; height: 48px; font-size: .95rem; margin-top: 2px; }
+.pl-student-id__eyebrow { margin: 0 0 2px; color: var(--pl-muted); font-size: .8125rem; font-weight: 500; }
+.pl-chip--threshold .bi { color: var(--pl-star); }
+.pl-student-lead { margin-top: 14px; color: var(--pl-ink); font-size: .9375rem; line-height: 1.55; }
+@media (min-width: 768px) { .pl-student-lead { margin-left: 62px; } }  /* under the name, past the avatar */
+.pl-backlink { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--pl-muted); font-size: .8125rem; font-weight: 500; text-decoration: none; }
+.pl-backlink:hover { color: var(--pl-action); }
+
+/* ---------- layout: outcomes left; chart and courses right ---------- */
+.pl-student { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 992px) {
+  .pl-student { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); grid-template-areas: "pos chart" "pos courses"; grid-template-rows: auto 1fr; align-items: start; }
+  .pl-student__pos { grid-area: pos; }
+  .pl-student__chart { grid-area: chart; }
+  .pl-student__courses { grid-area: courses; }
+}
+
+/* the small legend in a panel head */
+.pl-key { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 0; color: var(--pl-muted); font-size: .78rem; }
+.pl-key__item { display: inline-flex; align-items: center; gap: 4px; }
+.pl-key__item--ok .bi { color: var(--pl-ok); }
+.pl-key__item--below .bi { color: var(--pl-bad); }
+.pl-key__line { width: 18px; height: 0; border-top: 2px dashed var(--pl-star); }
+.pl-key:has(.pl-key__line) { gap: 6px; }
+
+/* ---------- PO rows ---------- */
+.pl-porows { --bs-table-hover-bg: var(--pl-surface-2); }
+.pl-porows > :not(caption) > * > * { padding-top: 12px; padding-bottom: 12px; padding-right: 18px; }
+.pl-porows > thead > tr > * { padding-top: 6px; padding-bottom: 8px; }
+.pl-porows > tbody > tr:last-child > * { border-bottom: 0; }
+.pl-porows > tbody > tr:hover > * { background: var(--pl-surface-2); }
+.pl-porows__num { width: 1%; }
+.pl-porows .pl-po { min-width: 28px; }
+.pl-porow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 20px; }
+.pl-porow__name { flex: 1 1 11rem; min-width: 0; color: var(--pl-ink); font-weight: 500; text-decoration: none; }
+.pl-porow__name:hover { color: var(--pl-action); text-decoration: underline; text-underline-offset: 3px; }
+.pl-porows .pl-pill { min-width: 5rem; }
+.pl-student__pos { overflow: hidden; }  /* keep the last row inside the panel's rounded corners */
+/* Phones: tighter cell padding so number, name + evidence, and score fit 390px without sideways scrolling.
+   (.pl-student raises specificity over polaris.css's .pl-panel .table cell padding.) */
+@media (max-width: 575.98px) {
+  .pl-student .pl-porows > :not(caption) > * > * { padding-left: 10px; padding-right: 10px; }
+  .pl-student .pl-porows > :not(caption) > * > :first-child { padding-left: 16px; padding-right: 2px; }
+  .pl-student .pl-porows > :not(caption) > * > :last-child { padding-right: 16px; }
+  .pl-porows .pl-pill { min-width: 4.25rem; padding-inline: 8px; }
+  .pl-evidence .pl-track { min-width: 40px; }
+}
+.pl-pill .bi { font-size: .8em; }
+.pl-pill:has(.bi)::before { display: none; }  /* the icon is the marker; no extra dot */
+
+/* evidence: how much of the planned weight is graded, and from how many courses */
+.pl-evidence { flex: 1 1 13rem; max-width: 18rem; display: flex; align-items: center; gap: 10px; }
+.pl-evidence .pl-track { display: block; }
+.pl-evidence .pl-track__fill { display: block; background: var(--pl-action); }
+.pl-evidence__label { flex: none; width: 6.75rem; color: var(--pl-muted); font-size: .8rem; white-space: nowrap; }  /* fixed width: every track is the same length, so 100% looks the same in every row */
+.pl-evidence--none { display: block; max-width: none; color: var(--pl-muted); font-size: .8rem; }
+
+/* ---------- chart ---------- */
+.pl-student__chartbox { position: relative; height: calc(var(--pl-bars, 11) * 34px + 40px); min-height: 160px; }
+
+/* ---------- courses ---------- */
+.pl-student__courses { overflow: hidden; }
+.pl-courselist { list-style: none; margin: 0; padding: 0; }
+.pl-courselist > li { border-top: 1px solid var(--pl-line); }
+.pl-courselist__item { display: flex; align-items: center; gap: 12px; padding: 11px 18px; color: var(--pl-ink); text-decoration: none; }
+a.pl-courselist__item:hover { background: var(--pl-surface-2); color: var(--pl-ink); }
+a.pl-courselist__item:hover .pl-courselist__title { color: var(--pl-action); }
+a.pl-courselist__item:focus-visible { outline-offset: -2px; border-radius: 0; }
+.pl-courselist__text { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.pl-courselist__title { font-size: .9rem; overflow-wrap: anywhere; }
+.pl-courselist__title b { font-weight: 600; }
+.pl-courselist__term { color: var(--pl-muted); font-size: .78rem; }
+.pl-courselist__chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.pl-courselist__chips:empty { display: none; }
+.pl-courselist__go { color: var(--pl-muted); font-size: .85rem; }
+
+/* ---------- "where this number comes from" (drawer and full page) ---------- */
+.pl-po-drawer { --bs-offcanvas-width: min(480px, 100vw); box-shadow: var(--pl-shadow); }
+.pl-po-detail__head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px; font-size: 1.05rem; font-weight: 600; }
+.pl-po-detail__desc { color: var(--pl-muted); font-size: .85rem; margin: 0 0 14px; }
+.pl-po-detail__score { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 14px; margin-bottom: 14px;
+  border: 1px solid var(--pl-line); border-radius: 12px; background: var(--pl-canvas); }
+.pl-po-detail__score .pl-badge { font-size: 1rem; padding: 4px 12px; }
+.pl-po-detail__score .pl-coverage { flex: 1 1 10rem; }
+.pl-po-detail__explain { font-size: .85rem; margin: 0 0 10px; }
+.pl-po-detail .table { --bs-table-bg: transparent; font-size: .875rem; }
+.pl-po-detail .table > :not(caption) > * > * { padding: 8px 8px; }
+.pl-po-detail .table > :not(caption) > * > :first-child { padding-left: 0; }
+.pl-po-detail .table > :not(caption) > * > :last-child { padding-right: 0; }
+.pl-po-detail .table > thead th { white-space: nowrap; }
+.pl-po-detail__note { color: var(--pl-muted); font-size: .8rem; margin: 0; }
+.pl-panel > .pl-po-detail { padding: 18px; }
+.pl-po-page { max-width: 880px; }
+.pl-po-detail .pl-badge::before { display: none; }  /* score_badge already marks the state with ✓ / ↓ */
+
+/* ---------- course grades page ---------- */
+.pl-student-course { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 992px) { .pl-student-course { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } }
+.pl-student-course > .pl-panel { overflow: hidden; }  /* keep the last row inside the rounded corners */
+.pl-student-course .table > tbody > tr:last-child > * { border-bottom: 0; }
+.pl-student-course .table > thead th, .pl-student-course .text-end { white-space: nowrap; }
+.pl-student-course .pl-coverage .progress { min-width: 48px; }
+.pl-student-course .table > :not(caption) > * > * { padding-right: 18px; }
+.pl-student-course__desc { display: block; color: var(--pl-muted); font-size: .8rem; }

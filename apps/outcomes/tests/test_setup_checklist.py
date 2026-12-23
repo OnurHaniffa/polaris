@@ -34,7 +34,7 @@ def test_dropped_students_dont_count(course):
 
 
 def test_many_offerings_cost_one_query(course, django_assert_num_queries):
-    others = [OfferingFactory(course__program=course.program, term=course.term) for _ in range(5)]
+    others = [OfferingFactory(course__program=course.program, course__code=f"OTHER {i}", term=course.term) for i in range(5)]
     ids = [course.offering.pk] + [o.pk for o in others]
     with django_assert_num_queries(1):
         statuses = setup_statuses(ids)

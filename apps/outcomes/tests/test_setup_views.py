@@ -49,7 +49,7 @@ def test_create_lo_redirects_back_to_the_card(teacher_client, course):
 def _other_offering(course):
     from apps.core.tests.factories import OfferingFactory
 
-    return OfferingFactory(course__program=course.program, term=course.term)
+    return OfferingFactory(course__program=course.program, course__code="OTHER 1", term=course.term)
 
 
 def test_lo_from_another_course_is_404(teacher_client, course):
