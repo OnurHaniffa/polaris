@@ -22,7 +22,7 @@
   </div>
 
 {% if not status.is_complete %}
-  {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=False only %}
+  {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=False can_edit=perms_for.can_edit only %}
 {% endif %}
 
 {% if not summary.los %}

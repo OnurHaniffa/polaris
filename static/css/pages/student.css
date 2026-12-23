@@ -95,7 +95,6 @@ a.pl-courselist__item:focus-visible { outline-offset: -2px; border-radius: 0; }
 .pl-po-detail__note { color: var(--pl-muted); font-size: .8rem; margin: 0; }
 .pl-panel > .pl-po-detail { padding: 18px; }
 .pl-po-page { max-width: 880px; }
-.pl-po-detail .pl-badge::before { display: none; }  /* score_badge already marks the state with ✓ / ↓ */
 
 /* ---------- course grades page ---------- */
 .pl-student-course { display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }

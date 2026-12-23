@@ -181,3 +181,19 @@ def test_only_the_closest_nav_item_is_active():
     assert active(reverse("catalog:term_edit", args=[1])) == ["Terms"]
     assert active(reverse("reports:department")) == ["Overview"]
     assert active(reverse("reports:department_history")) == ["Overview"]  # no item of its own: the closest one
+
+
+# ---------- setup checklist: no "Open →" buttons when the course can't be edited ----------
+
+
+@pytest.mark.parametrize(("status", "buttons"), [("open", True), ("closed", False)])
+def test_setup_checklist_open_buttons_only_when_editable(client, status, buttons):
+    program = ProgramFactory()
+    instructor = UserFactory()
+    MembershipFactory(user=instructor, program=program, role="instructor")
+    term = TermFactory(status=status)
+    offering = OfferingFactory(course=CourseFactory(program=program), term=term, instructors=[instructor])
+    client.force_login(instructor)
+    html = client.get(reverse("catalog:offering", kwargs={"offering_id": offering.pk})).content.decode()
+    assert "Setup checklist" in html
+    assert ("pl-step__go" in html) is buttons

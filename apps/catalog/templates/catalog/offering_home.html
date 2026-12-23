@@ -6,7 +6,7 @@
   {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
   <div class="pl-course">
     <div class="pl-course__main">
-      {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=can_manage_enrollment student_count=student_count detailed=True only %}
+      {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=can_manage_enrollment student_count=student_count detailed=True can_edit=perms_for.can_edit only %}
     </div>
 
     <div class="pl-course__side">
@@ -33,7 +33,7 @@
               {% if perms_for.is_closed %}
                 <span class="pl-chip pl-chip--muted"><i class="bi bi-lock" aria-hidden="true"></i>Closed: read-only</span>
               {% else %}
-                <span class="pl-chip pl-chip--ok"><i class="bi bi-circle-fill" style="font-size:.45rem" aria-hidden="true"></i>Open</span>
+                <span class="pl-chip pl-chip--ok"><i class="bi bi-circle-fill pl-chip__dot" aria-hidden="true"></i>Open</span>
               {% endif %}
             </dd>
           </div>

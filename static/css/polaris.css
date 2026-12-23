@@ -25,7 +25,7 @@
   --pl-warn: #8A5A00; --pl-warn-soft: #FFF4D6;
   --pl-none: #616B7D; --pl-none-soft: #EEF0F3;
   --pl-derived: #0B6E76;
-  --pl-ai-gradient: linear-gradient(120deg, #7A5AF5, #4F6BF0);
+  --pl-ai-gradient: linear-gradient(120deg, #7A5AF5, #4A63E6);  /* white text: 4.56:1 at the start, 4.98:1 at the end, never below 4.56 */
   --pl-shadow: 0 12px 32px rgba(23, 32, 51, .14);
   --pl-font: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --pl-gutter: max(28px, env(safe-area-inset-left, 0px));
@@ -248,11 +248,14 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-user__meta { color: var(--pl-muted); font-size: .75rem; }
 .pl-iconbtn { border: 1px solid var(--pl-line); background: var(--pl-surface); color: var(--pl-muted); border-radius: var(--pl-radius); width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; }
 .pl-iconbtn:hover { color: var(--pl-ink); border-color: var(--pl-muted); }
+/* theme toggle: a moon in light mode, a sun in dark mode (the theme attribute decides; no script needed) */
+.pl-theme-icon--dark, [data-bs-theme="dark"] .pl-theme-icon--light { display: none; }
+[data-bs-theme="dark"] .pl-theme-icon--dark { display: inline-block; }
 
 .pl-appbar { position: sticky; top: 0; z-index: 1020; display: flex; align-items: center; gap: 12px; min-height: var(--pl-appbar-h);
   padding-block: 10px; padding-left: var(--pl-gutter); padding-right: max(28px, env(safe-area-inset-right, 0px));
   background: var(--pl-surface); border-bottom: 1px solid var(--pl-line); }
-.pl-appbar__crumbs { min-width: 0; flex: 1; }
+.pl-appbar__crumbs { min-width: 0; flex: 1; overflow: hidden; }
 .pl-appbar__actions { display: flex; align-items: center; gap: 8px; }
 /* Desktop: an app bar with no breadcrumbs and no Ask button is an empty strip, so it goes. Phones keep it for the menu
    button. */
@@ -283,6 +286,17 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-backlink { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; color: var(--pl-muted); font-size: .8125rem; font-weight: 500; text-decoration: none; }
 .pl-backlink:hover { color: var(--pl-action); }
 .pl-tabs { display: flex; gap: 22px; margin-top: 14px; overflow-x: auto; scrollbar-width: none; }
+/* Scroll cue for strips that can overflow sideways (course tabs, weight grids): while there is more to the right the
+   right edge fades out; in the middle both edges fade; scrolled to the end, only the left edge does. Uses a scroll-driven animation, which only
+   runs when the element actually overflows; browsers without it simply show no fade. */
+@supports (animation-timeline: scroll()) {
+  .pl-tabs, .pl-grid-wrap { animation: pl-scroll-cue linear both; animation-timeline: scroll(self inline); }
+  @keyframes pl-scroll-cue {
+    0% { mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent); }
+    0.5%, 99.5% { mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent); }
+    100% { mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent); }
+  }
+}
 .pl-tabs a { padding: 10px 2px; color: var(--pl-muted); text-decoration: none; font-weight: 500; font-size: .9rem; border-bottom: 2px solid transparent; white-space: nowrap; }
 .pl-tabs a:focus-visible { outline-offset: -2px; border-radius: 6px; }
 .pl-tabs a:hover { color: var(--pl-ink); }
@@ -353,6 +367,8 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-pill--below, .pl-badge-low { background: var(--pl-bad-soft); color: var(--pl-bad); }
 .pl-pill--none, .pl-badge-none { background: var(--pl-none-soft); color: var(--pl-none); justify-content: center; font-weight: 500; }
 .pl-pill--none::before, .pl-badge-none::before { display: none; }
+/* score_badge.html marks attained / below with ✓ / ↓ already, so no dot as well */
+.pl-badge-ok::before, .pl-badge-low::before { display: none; }
 
 .pl-track { flex: 1; height: 6px; border-radius: 999px; background: var(--pl-none-soft); overflow: hidden; min-width: 60px; }
 .pl-track__fill { height: 100%; border-radius: 999px; background: var(--pl-ok-bar); }

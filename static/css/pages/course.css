@@ -106,8 +106,8 @@
 
 /* ---------- mapping: checks, then the two grids ---------- */
 .pl-mapping { display: grid; gap: 18px; max-width: 1360px; }
-.pl-mapping__grids { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 18px; align-items: start; }
-@media (max-width: 1399.98px) { .pl-mapping__grids { grid-template-columns: minmax(0, 1fr); } }
+/* one full-width column at every width: side by side, the LO → PO grid hid PO 9–11 behind a scroll at 1440 */
+.pl-mapping__grids { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
 .pl-mapping .pl-grid-wrap { margin: 0 18px; width: fit-content; max-width: calc(100% - 36px); border: 1px solid var(--pl-line); border-radius: 10px; }
 .pl-mapping .pl-grid { margin-bottom: 0; }
 .pl-mapping .pl-grid > :not(caption) > * > * { padding-left: 6px; padding-right: 6px; }
@@ -153,7 +153,6 @@
 .pl-results__polist { list-style: none; margin: 0; padding: 0 0 6px; }
 .pl-results__polist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--pl-line); font-size: .875rem; }
 .pl-results__poname { min-width: 0; }
-.pl-results__polist .pl-badge::before { display: none; }  /* score_badge already marks the state with ✓ / ↓ */
 
 /* ---------- gradebook upload: steps, then panels ---------- */
 .pl-upload-page { display: grid; gap: 18px; max-width: 1200px; }

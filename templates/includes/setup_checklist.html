@@ -3,7 +3,8 @@
   link static/css/pages/course.css.
   Params: status (SetupStatus), offering, can_manage_enrollment (bool).
   Optional: student_count (the overview passes it: shown on the students step); detailed (the overview: a hint
-  under each step and an Open button on the next one; without it the steps sit in one compact row).
+  under each step and an Open button on the next one; without it the steps sit in one compact row); can_edit
+  (perms_for.can_edit: the Open buttons only show while the setup can be changed, never in a closed term).
   Counts come only from status and student_count: no extra queries. A step's state is always a word as well as
   a colour (screen readers hear "Done:" / "To do:").
 {% endcomment %}
@@ -31,7 +32,7 @@
       <div class="pl-step__state">
         {% if status.has_los %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span aria-hidden="true">Done</span>
         {% else %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
-          {% if detailed %}<a class="btn btn-primary pl-step__go" href="{{ setup_url }}#los">Open<span class="visually-hidden"> learning outcomes</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+          {% if detailed and can_edit %}<a class="btn btn-primary pl-step__go" href="{{ setup_url }}#los">Open<span class="visually-hidden"> learning outcomes</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
         {% endif %}
       </div>
     </li>
@@ -47,7 +48,7 @@
       <div class="pl-step__state">
         {% if status.has_assessments %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i>{{ status.assessment_count }} added
         {% else %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
-          {% if detailed and status.has_los %}<a class="btn btn-primary pl-step__go" href="{{ setup_url }}#assessments">Open<span class="visually-hidden"> assessments</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+          {% if detailed and can_edit and status.has_los %}<a class="btn btn-primary pl-step__go" href="{{ setup_url }}#assessments">Open<span class="visually-hidden"> assessments</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
         {% endif %}
       </div>
     </li>
@@ -63,7 +64,7 @@
       <div class="pl-step__state">
         {% if status.has_assessment_lo %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span aria-hidden="true">Done</span>
         {% else %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
-          {% if detailed and mapping_url and status.has_los and status.has_assessments %}<a class="btn btn-primary pl-step__go" href="{{ mapping_url }}#a-lo">Open<span class="visually-hidden"> assessment to LO weights</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+          {% if detailed and can_edit and mapping_url and status.has_los and status.has_assessments %}<a class="btn btn-primary pl-step__go" href="{{ mapping_url }}#a-lo">Open<span class="visually-hidden"> assessment to LO weights</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
         {% endif %}
       </div>
     </li>
@@ -79,7 +80,7 @@
       <div class="pl-step__state">
         {% if status.has_lo_po %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span aria-hidden="true">Done</span>
         {% else %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
-          {% if detailed and mapping_url and status.has_los and status.has_assessments and status.has_assessment_lo %}<a class="btn btn-primary pl-step__go" href="{{ mapping_url }}#lo-po">Open<span class="visually-hidden"> LO to PO weights</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+          {% if detailed and can_edit and mapping_url and status.has_los and status.has_assessments and status.has_assessment_lo %}<a class="btn btn-primary pl-step__go" href="{{ mapping_url }}#lo-po">Open<span class="visually-hidden"> LO to PO weights</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
         {% endif %}
       </div>
     </li>
