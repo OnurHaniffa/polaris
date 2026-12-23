@@ -1,23 +1,64 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ offering.course.code }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/course.css' %}">{% endblock %}
 {% block content %}
   {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
-  <div class="row g-3">
-    <div class="col-md-4">
-      <div class="card"><div class="card-body">
-        <h2 class="h6 text-body-secondary">Students enrolled</h2>
-        <p class="display-6 mb-0 tabular-nums">{{ student_count }}</p>
-      </div></div>
+  <div class="pl-course">
+    <div class="pl-course__main">
+      {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=can_manage_enrollment student_count=student_count detailed=True can_edit=perms_for.can_edit only %}
     </div>
-    <div class="col-md-8">
-      {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=can_manage_enrollment only %}
-      <div class="card"><div class="card-body">
-        <h2 class="h6 text-body-secondary">Instructors</h2>
-        <ul class="list-unstyled mb-0">
-          {% for person in offering.instructors.all %}<li>{{ person.get_full_name }}</li>
-          {% empty %}<li class="text-body-secondary">No instructor assigned yet.</li>{% endfor %}
-        </ul>
-      </div></div>
+
+    <div class="pl-course__side">
+      {# The AI syllabus reader: same rule as the setup page's upload link (only while the setup can be edited). #}
+      {% if perms_for.can_edit %}
+        <section class="pl-ai-card pl-syllabus" aria-labelledby="syllabus-title">
+          <h2 class="pl-ai-card__title" id="syllabus-title"><span class="pl-syllabus__mark" aria-hidden="true">✦</span>Set up from the syllabus</h2>
+          <p>Upload the syllabus and the AI fills steps 1–4 for you to review.
+            {% if status.has_los or status.has_assessments %}Applying it replaces the current setup, so it only works before any grades.{% else %}Nothing is saved until you apply it.{% endif %}</p>
+          <a class="pl-btn-ai" href="{% url 'ingestion:start' offering_id=offering.pk %}"><i class="bi bi-upload" aria-hidden="true"></i>Upload syllabus</a>
+        </section>
+      {% endif %}
+
+      <section class="pl-panel" aria-labelledby="facts-title">
+        <div class="pl-panel__head"><h2 class="pl-panel__title" id="facts-title">Course facts</h2></div>
+        <dl class="pl-facts">
+          <div>
+            <dt>Students</dt>
+            <dd class="pl-facts__num"><span class="pl-facts__big">{{ student_count }}</span><span class="pl-facts__unit">enrolled</span></dd>
+          </div>
+          <div>
+            <dt>Term</dt>
+            <dd>{{ offering.term.name }}
+              {% if perms_for.is_closed %}
+                <span class="pl-chip pl-chip--muted"><i class="bi bi-lock" aria-hidden="true"></i>Closed: read-only</span>
+              {% else %}
+                <span class="pl-chip pl-chip--ok"><i class="bi bi-circle-fill pl-chip__dot" aria-hidden="true"></i>Open</span>
+              {% endif %}
+            </dd>
+          </div>
+          <div>
+            <dt>Dates</dt>
+            <dd>{{ offering.term.starts_on|date:"j M Y" }} – {{ offering.term.ends_on|date:"j M Y" }}</dd>
+          </div>
+          <div>
+            <dt>Published</dt>
+            <dd>{% if status.assessment_count %}{{ status.published_count }} of {{ status.assessment_count }} assessment{{ status.assessment_count|pluralize }}{% else %}No assessments yet{% endif %}</dd>
+          </div>
+          <div>
+            <dt>Instructors</dt>
+            <dd>
+              <ul class="pl-facts__people">
+                {% for person in offering.instructors.all %}
+                  <li><span class="pl-avatar" aria-hidden="true">{{ person.first_name|first|upper }}{{ person.last_name|first|upper }}</span>{{ person.get_full_name|default:person.email }}</li>
+                {% empty %}
+                  <li class="text-body-secondary">No instructor assigned yet.</li>
+                {% endfor %}
+              </ul>
+            </dd>
+          </div>
+        </dl>
+      </section>
     </div>
   </div>
 {% endblock %}

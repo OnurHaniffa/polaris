@@ -1,0 +1,12 @@
+{% comment %}
+  App-bar breadcrumbs on the department pages: "Department › Terms", or "Department › Terms › Edit 2026F".
+  Params: here (the current page's label). Optional: parent_label + parent_url (one level in between).
+{% endcomment %}
+{% url 'reports:department' as overview_url %}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumb">
+    <li class="breadcrumb-item">{% if overview_url %}<a href="{{ overview_url }}">Department</a>{% else %}Department{% endif %}</li>
+    {% if parent_url %}<li class="breadcrumb-item"><a href="{{ parent_url }}">{{ parent_label }}</a></li>{% endif %}
+    <li class="breadcrumb-item active" aria-current="page">{{ here }}</li>
+  </ol>
+</nav>

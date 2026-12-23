@@ -1,28 +1,28 @@
 {% extends "base.html" %}
-{% load polaris %}
+{% load polaris static %}
 
 {% block title %}{{ offering.course.code }} · results{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/course.css' %}">{% endblock %}{# the setup stepper, the results grid #}
 
 {% block content %}
-<nav aria-label="breadcrumb">
-  <ol class="breadcrumb">
-    <li class="breadcrumb-item"><a href="{% url 'catalog:teaching' %}">My courses</a></li>
-    <li class="breadcrumb-item"><a href="{% url 'catalog:offering' offering.id %}">{{ offering.course.code }} · {{ offering.term.name }}</a></li>
-    <li class="breadcrumb-item active" aria-current="page">Results</li>
-  </ol>
-</nav>
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
 
-<h1 class="h3">Results <small class="text-body-secondary">{{ summary.enrolled }} student{{ summary.enrolled|pluralize }}</small></h1>
-
-{% url 'reports:course_export' offering_id=offering.pk fmt='pdf' as pdf_url %}
-{% url 'reports:course_export' offering_id=offering.pk fmt='xlsx' as xlsx_url %}
-{% include "reports/includes/export_buttons.html" with pdf_url=pdf_url xlsx_url=xlsx_url %}
-
-<p class="small text-body-secondary">Published grades only. Drafts on the grade sheet appear here after you publish them.
-  {% if in_progress %}The term is still open, so these numbers will change.{% endif %}</p>
+<div class="pl-results">
+  <div class="pl-results__bar">
+    <div>
+      <h2 class="pl-results__title">Results <span class="pl-results__count">{{ summary.enrolled }} student{{ summary.enrolled|pluralize }}</span></h2>
+      <p class="pl-results__note">Published grades only. Drafts on the grade sheet appear here after you publish them.
+        {% if in_progress %}The term is still open, so these numbers will change.{% endif %}</p>
+    </div>
+    <div class="pl-results__exports">
+      {% url 'reports:course_export' offering_id=offering.pk fmt='pdf' as pdf_url %}
+      {% url 'reports:course_export' offering_id=offering.pk fmt='xlsx' as xlsx_url %}
+      {% include "reports/includes/export_buttons.html" with pdf_url=pdf_url xlsx_url=xlsx_url %}
+    </div>
+  </div>
 
 {% if not status.is_complete %}
-  {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=False only %}
+  {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=False can_edit=perms_for.can_edit only %}
 {% endif %}
 
 {% if not summary.los %}
@@ -31,9 +31,13 @@
 {% elif not summary.rows %}
   {% include "includes/empty_state.html" with title="No students enrolled" message="The department adds students to this course. Ask the head if the list is missing." only %}
 {% else %}
-<div class="row g-4">
-  <div class="col-xl-9">
-    <div class="table-responsive pl-sticky-wrap" style="max-height: 70vh">
+<div class="pl-results__grid">
+  <section class="pl-panel pl-results__scores" aria-labelledby="scores-title">
+    <div class="pl-panel__head">
+      <h3 class="pl-panel__title" id="scores-title">Learning-outcome scores</h3>
+      <p class="pl-key"><span class="pl-key__item pl-key__item--below"><i class="bi bi-arrow-down" aria-hidden="true"></i>below {{ threshold|score }}</span></p>
+    </div>
+    <div class="table-responsive pl-sticky-wrap">
       <table class="table table-sm table-hover align-middle pl-scores">
         <thead class="pl-sticky-head">
           <tr>
@@ -47,12 +51,12 @@
           {% for row in summary.rows %}
             <tr>
               <th scope="row" class="pl-sticky-col fw-normal">
-                <span class="font-monospace small">{{ row.student_number|default:"" }}</span> {{ row.name }}
+                <span class="pl-results__num">{{ row.student_number|default:"" }}</span> {{ row.name }}
               </th>
               {% for lo in summary.los %}
                 {% with ns=row.scores|get_item:lo.lo_id %}
-                  <td class="text-end{% if ns.score is not None and ns.score < threshold %} text-danger{% endif %}"
-                      title="evidence {{ ns.coverage|pct }}">{{ ns.score|score }}</td>
+                  <td class="text-end{% if ns.score is not None and ns.score < threshold %} text-danger pl-results__below{% endif %}"
+                      title="evidence {{ ns.coverage|pct }}">{{ ns.score|score }}{% if ns.score is not None and ns.score < threshold %}<span class="visually-hidden"> below threshold</span>{% endif %}</td>
                 {% endwith %}
               {% endfor %}
             </tr>
@@ -71,7 +75,7 @@
               <td>
                 <div class="pl-histogram" role="img"
                      aria-label="LO {{ lo.number }} distribution: {% for c in lo.histogram %}{{ c }}{% if not forloop.last %}, {% endif %}{% endfor %} students per 10-point band">
-                  {% for h in lo.histogram_heights %}<span style="height: { h }}"></span>{% endfor %}
+                  {% for h in lo.histogram_heights %}<span style="height: {{ h }}%"></span>{% endfor %}
                 </div>
               </td>
             {% endfor %}
@@ -79,22 +83,26 @@
         </tfoot>
       </table>
     </div>
-  </div>
+  </section>
 
-  <aside class="col-xl-3">
-    <h2 class="h5">This course's contribution to POs</h2>
-    <p class="small text-body-secondary">Class average of each student's PO score, computed from this course alone.</p>
-    <ul class="list-group">
+  <section class="pl-panel pl-results__pos" aria-labelledby="contribution-title">
+    <div class="pl-panel__head">
+      <h3 class="pl-panel__title" id="contribution-title">This course's contribution to POs</h3>
+      <p class="pl-panel__note">Class average of each student's PO score, computed from this course alone.</p>
+    </div>
+    <ul class="pl-results__polist">
       {% for c in summary.po_contribution %}
-        <li class="list-group-item d-flex justify-content-between">
-          <span>PO {{ c.number }} <span class="small text-body-secondary">{{ c.short_name }}</span></span>
+        <li>
+          <span class="pl-po">PO {{ c.number }}</span>
+          <span class="pl-results__poname">{{ c.short_name }}</span>
           <span>{% include "includes/score_badge.html" with value=c.mean threshold=threshold only %}</span>
         </li>
       {% empty %}
-        <li class="list-group-item text-body-secondary">No LO is linked to a PO yet. <a href="{% url 'outcomes:mapping' offering.id %}">Open the mapping</a>.</li>
+        <li class="text-body-secondary">No LO is linked to a PO yet. <a href="{% url 'outcomes:mapping' offering.id %}">Open the mapping</a>.</li>
       {% endfor %}
     </ul>
-  </aside>
+  </section>
 </div>
 {% endif %}
+</div>
 {% endblock %}

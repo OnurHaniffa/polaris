@@ -1,0 +1,101 @@
+/* List and admin pages (redesign Task 7): My courses, the department pages (terms, courses, offerings, program
+   outcomes, class lists, imports) and their edit forms. Pattern: page head band, then the list in a panel with a
+   "new …" form panel beside it. Tokens and shared components (.pl-panel, .pl-chip, .pl-kpi, .pl-po…) live in
+   polaris.css; no raw colours here. */
+
+/* ---------- layout ---------- */
+.pl-split { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; max-width: 1360px; }
+.pl-split--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); max-width: 1100px; }
+@media (max-width: 1199.98px) { .pl-split, .pl-split--even { grid-template-columns: minmax(0, 1fr); } }
+
+/* ---------- panels ---------- */
+.pl-formpanel .pl-panel__head { padding-bottom: 4px; }
+.pl-formpanel .form-label, .pl-formpanel legend.form-label { font-weight: 500; font-size: .875rem; margin-bottom: 6px; }
+
+/* a disclosure that looks like a panel (details/summary) */
+.pl-disclosure__summary { display: flex; align-items: center; gap: 8px; padding: 14px 18px; font-weight: 600; cursor: pointer; list-style: none; }
+.pl-disclosure__summary::-webkit-details-marker { display: none; }
+.pl-disclosure__summary::after { content: "\F282"; font-family: "bootstrap-icons"; font-weight: 400; margin-left: auto; color: var(--pl-muted); transition: transform .15s ease; }
+.pl-disclosure[open] .pl-disclosure__summary::after { transform: rotate(180deg); }
+.pl-disclosure__summary .bi { color: var(--pl-muted); }
+@media (prefers-reduced-motion: reduce) { .pl-disclosure__summary::after { transition: none; } }
+
+/* ---------- list tables ---------- */
+.pl-list { font-size: .875rem; }
+.pl-list > :not(caption) > * > * { padding-block: 10px; }
+.pl-list > thead th { white-space: nowrap; }
+.pl-list.table-sm > :not(caption) > * > * { padding-block: 7px; }
+.pl-list__muted { color: var(--pl-muted); }
+.pl-list__course { min-width: 10rem; }
+.pl-list__course a { font-weight: 600; text-decoration: none; }
+.pl-list a:not(.btn) { text-decoration: none; }
+.pl-list a:not(.btn):hover { text-decoration: underline; text-underline-offset: 3px; }
+.pl-list__course a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pl-list__sub { display: block; color: var(--pl-muted); font-size: .8rem; }
+.pl-list__name { min-width: 9rem; }
+.pl-list__wording { min-width: 16rem; }
+.pl-list__actions { display: inline-flex; flex-wrap: nowrap; justify-content: flex-end; align-items: flex-start; gap: 6px; }
+.pl-list__setup { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pl-list__steps { font-weight: 600; font-size: .8125rem; color: var(--pl-muted); }
+.pl-list__steps.is-complete { color: var(--pl-ok); }
+.pl-row--bad > * { background: var(--pl-bad-soft) !important; }
+
+/* term "Reopen…" opens a small form under the button */
+.pl-reopen { display: inline-block; text-align: start; }
+.pl-reopen > summary { list-style: none; }
+.pl-reopen > summary::-webkit-details-marker { display: none; }
+.pl-reopen__form { margin-top: 8px; width: 18rem; max-width: 70vw; }
+
+/* the term filter in the offerings panel head */
+.pl-filter { display: inline-flex; align-items: center; gap: 8px; color: var(--pl-muted); font-size: .8125rem; }
+.pl-filter label { margin: 0; }
+.pl-filter .form-select { width: auto; }
+
+/* ---------- row list (program outcome sets) ---------- */
+.pl-rowlist { list-style: none; margin: 0; padding: 0; }
+.pl-rowlist > li { border-top: 1px solid var(--pl-line); }
+.pl-rowlist > li:last-child .pl-rowlist__item { border-radius: 0 0 calc(var(--pl-radius-panel) - 1px) calc(var(--pl-radius-panel) - 1px); }
+.pl-rowlist__item { display: flex; align-items: center; gap: 12px; padding: 12px 18px; color: var(--pl-ink); text-decoration: none; }
+.pl-rowlist__item:hover { background: var(--pl-surface-2); color: var(--pl-ink); }
+.pl-rowlist__item:hover .pl-rowlist__title { color: var(--pl-action); }
+.pl-rowlist__item:focus-visible { outline-offset: -2px; }
+.pl-rowlist__icon { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; flex: none; background: var(--pl-action-soft); color: var(--pl-action); }
+.pl-rowlist__text { display: grid; gap: 1px; min-width: 0; flex: 1; }
+.pl-rowlist__title { font-weight: 600; }
+.pl-rowlist__meta { color: var(--pl-muted); font-size: .8rem; }
+.pl-rowlist__go { color: var(--pl-muted); }
+
+/* ---------- imports ---------- */
+.pl-code { margin: 0 0 12px; padding: 10px 12px; border-radius: var(--pl-radius); background: var(--pl-canvas); border: 1px solid var(--pl-line);
+  font-size: .78rem; white-space: pre; overflow-x: auto; color: var(--pl-ink); }
+.pl-scrollbox { max-height: 60vh; }
+.pl-confirmbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 14px 18px; }
+.pl-confirmbar .form-check { margin: 0; }
+
+/* phones: let long cells wrap so tables fit before they scroll sideways inside their panel */
+@media (max-width: 575.98px) {
+  .pl-list__wording { min-width: 12rem; }
+  .pl-filter label { display: none; }
+}
+
+/* ---------- history (course and department) ---------- */
+.pl-history { max-width: 1100px; }
+.pl-history__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pl-history__filters .form-select { width: auto; max-width: 14rem; }
+.pl-timeline { list-style: none; margin: 0; padding: 0; }
+.pl-timeline__item { position: relative; padding: 12px 18px 12px 38px; border-top: 1px solid var(--pl-line); }
+.pl-timeline__item::before { content: ""; position: absolute; left: 18px; top: 19px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--pl-surface); border: 2px solid var(--pl-action); }
+.pl-timeline__row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; }
+.pl-timeline__what { min-width: 0; font-size: .9rem; }
+.pl-timeline__what strong { font-weight: 600; }
+.pl-timeline__course, .pl-timeline__when, .pl-timeline__field { color: var(--pl-muted); }
+.pl-timeline__course { font-size: .8125rem; }
+.pl-timeline__when { font-size: .8125rem; white-space: nowrap; }
+.pl-timeline__changes { list-style: none; margin: 4px 0 0; padding: 0; font-size: .8125rem; }
+.pl-timeline__changes del { color: var(--pl-bad); }
+.pl-timeline__changes ins { text-decoration: none; font-weight: 600; color: var(--pl-ok); }
+.pl-timeline__summary { margin: 4px 0 0; color: var(--pl-muted); font-size: .8125rem; }
+.pl-history .pl-panel__foot { display: flex; justify-content: center; }
+.pl-history .pagination { --bs-pagination-font-size: .8125rem; }
+@media (max-width: 575.98px) { .pl-timeline__when { white-space: normal; } }

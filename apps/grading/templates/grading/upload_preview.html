@@ -1,33 +1,39 @@
 {% extends "base.html" %}
-{% load polaris %}
+{% load polaris static %}
 {% block title %}Check upload · {{ offering.course.code }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/course.css' %}">{% endblock %}
 {% block content %}
 {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
 
-<h2 class="h4">{% if applied %}Upload saved{% else %}Check before saving{% endif %}</h2>
+<div class="pl-upload-page">
+<div class="pl-subhead">
+  <h2 class="pl-subhead__title">{% if applied %}Upload saved{% else %}Check before saving{% endif %}</h2>
+  {% if applied %}{% include "includes/upload_steps.html" with current=5 only %}{% else %}{% include "includes/upload_steps.html" with current=3 only %}{% endif %}
+</div>
 {% if applied %}
   <div class="alert alert-success" role="status">
     {{ job.original_filename }} was applied {{ job.applied_at|date:"j M Y H:i" }}: {{ applied.created }} created, {{ applied.updated }} changed, as drafts.
   </div>
 {% else %}
-  <p class="text-body-secondary">{{ job.original_filename }} · nothing has been saved yet.</p>
+  <p class="pl-subhead__lead">{{ job.original_filename }} · nothing has been saved yet.</p>
 {% endif %}
 
-<div class="row row-cols-2 row-cols-md-4 g-3 mb-4">
-  <div class="col"><div class="card card-body text-center">
-    <div class="fs-3 pl-num">{{ summary.create }}</div><div class="small">grade{{ summary.create|pluralize }} will be created</div></div></div>
-  <div class="col"><div class="card card-body text-center">
-    <div class="fs-3 pl-num">{{ summary.update }}</div><div class="small">grade{{ summary.update|pluralize }} will change</div></div></div>
-  <div class="col"><div class="card card-body text-center">
-    <div class="fs-3 pl-num">{{ summary.unchanged }}</div><div class="small">already up to date</div></div></div>
-  <div class="col"><div class="card card-body text-center">
-    <div class="fs-3 pl-num">{{ summary.cell_errors|add:summary.row_errors }}</div><div class="small">problem{{ summary.cell_errors|add:summary.row_errors|pluralize }} to fix</div></div></div>
+<div class="pl-kpis">
+  <div class="pl-kpi"><span class="pl-kpi__label">Will be created</span>
+    <span class="pl-kpi__value pl-num">{{ summary.create }}</span><span class="pl-kpi__note">grade{{ summary.create|pluralize }} will be created</span></div>
+  <div class="pl-kpi"><span class="pl-kpi__label">Will change</span>
+    <span class="pl-kpi__value pl-num">{{ summary.update }}</span><span class="pl-kpi__note">grade{{ summary.update|pluralize }} will change</span></div>
+  <div class="pl-kpi"><span class="pl-kpi__label">Unchanged</span>
+    <span class="pl-kpi__value pl-num">{{ summary.unchanged }}</span><span class="pl-kpi__note">already up to date</span></div>
+  <div class="pl-kpi{% if summary.cell_errors or summary.row_errors %} pl-kpi--alert{% endif %}"><span class="pl-kpi__label">Problems</span>
+    <span class="pl-kpi__value pl-num">{{ summary.cell_errors|add:summary.row_errors }}</span><span class="pl-kpi__note">problem{{ summary.cell_errors|add:summary.row_errors|pluralize }} to fix</span></div>
 </div>
 
 {% if report.cell_errors or report.errors %}
-<section class="mb-4" aria-labelledby="errors-h">
-  <h3 id="errors-h" class="h5">Problems: these cells and rows will not be saved</h3>
-  <table class="table table-sm">
+<section class="pl-panel" aria-labelledby="errors-h">
+  <div class="pl-panel__head"><h3 id="errors-h" class="pl-panel__title"><i class="bi bi-x-circle pl-text-bad me-1" aria-hidden="true"></i>Problems: these cells and rows will not be saved</h3></div>
+  <div class="table-responsive">
+  <table class="table table-sm align-middle">
     <thead><tr><th>Where</th><th>Student</th><th>Value</th><th>Problem</th></tr></thead>
     <tbody>
       {% for e in report.errors %}
@@ -38,13 +44,14 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
 </section>
 {% endif %}
 
 {% if report.warnings or report.missing_students or summary.empty %}
-<section class="mb-4" aria-labelledby="warnings-h">
-  <h3 id="warnings-h" class="h5">Worth a look</h3>
-  <ul>
+<section class="pl-panel" aria-labelledby="warnings-h">
+  <div class="pl-panel__head"><h3 id="warnings-h" class="pl-panel__title"><i class="bi bi-exclamation-triangle pl-text-warn me-1" aria-hidden="true"></i>Worth a look</h3></div>
+  <ul class="pl-panel__body pl-hints mb-0 ps-5">
     {% for w in report.warnings %}<li>{{ w.message }}</li>{% endfor %}
     {% if report.missing_students %}
       <li>Enrolled but not in the file ({{ report.missing_students|length }}): {{ report.missing_students|join:", " }}. Their grades stay as they are.</li>
@@ -55,11 +62,11 @@
 {% endif %}
 
 {% if visible_changes %}
-<section class="mb-4" aria-labelledby="changes-h">
-  <h3 id="changes-h" class="h5">What will be saved (as drafts)</h3>
+<section class="pl-panel" aria-labelledby="changes-h">
+  <div class="pl-panel__head"><h3 id="changes-h" class="pl-panel__title">What will be saved (as drafts)</h3></div>
   <div class="table-responsive" style="max-height: 28rem">
     <table class="table table-sm table-striped pl-num">
-      <thead class="sticky-top"><tr><th>Cell</th><th>Student</th><th>Assessment</th><th>Now</th><th>After</th></tr></thead>
+      <thead class="pl-sticky-head"><tr><th>Cell</th><th>Student</th><th>Assessment</th><th>Now</th><th>After</th></tr></thead>
       <tbody>
         {% for c in visible_changes %}
         <tr>
@@ -75,7 +82,7 @@
 {% endif %}
 
 {% if not applied %}
-<form method="post" action="{% url 'grading:upload_confirm' offering_id=offering.pk job_id=job.pk %}" class="card card-body">
+<form method="post" action="{% url 'grading:upload_confirm' offering_id=offering.pk job_id=job.pk %}" class="pl-panel pl-panel__body pl-panel__body--top">
   {% csrf_token %}
   {% if report.has_blocking_errors %}
     <div class="form-check mb-3">
@@ -92,4 +99,5 @@
   <p class="small text-body-secondary mt-2 mb-0">Students see nothing until you publish each assessment on the grade sheet.</p>
 </form>
 {% endif %}
+</div>
 {% endblock %}

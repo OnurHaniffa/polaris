@@ -1,16 +1,25 @@
 {% extends "catalog/department_base.html" %}
 {% block title %}Program outcomes{% endblock %}
+{% block breadcrumbs %}{% include "includes/department_crumbs.html" with here="Program outcomes" only %}{% endblock %}
+{% block page_title %}{{ program.code }} program outcome sets{% endblock %}
+{% block page_lead %}<p class="pl-pagehead__lead">Students are measured against the newest set whose start year is on or before their cohort (policy P13). New mappings always use the <strong>active</strong> set.</p>{% endblock %}
 {% block department %}
-<h1 class="h3 mb-3">{{ program.code }} program outcome sets</h1>
-<p class="text-body-secondary">Students are measured against the newest set whose start year is on or before their cohort (policy P13). New mappings always use the <strong>active</strong> set.</p>
-<div class="list-group" style="max-width: 44rem">
-  {% for s in sets %}
-    <a class="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
-       href="{% url 'catalog:po_set' set_id=s.pk %}">
-      <span><span class="fw-semibold">{{ s.label }}</span>
-        <span class="small text-body-secondary">· cohorts from {{ s.effective_from_year }} · {{ s.n }} outcomes</span></span>
-      {% if s.is_active %}<span class="badge text-bg-success">Active</span>{% endif %}
-    </a>
-  {% endfor %}
-</div>
+<section class="pl-panel pl-narrow" aria-labelledby="sets-title">
+  <div class="pl-panel__head"><h2 class="pl-panel__title" id="sets-title">Sets</h2></div>
+  <ul class="pl-rowlist">
+    {% for s in sets %}
+      <li>
+        <a class="pl-rowlist__item" href="{% url 'catalog:po_set' set_id=s.pk %}">
+          <span class="pl-rowlist__icon" aria-hidden="true"><i class="bi bi-bullseye"></i></span>
+          <span class="pl-rowlist__text">
+            <span class="pl-rowlist__title">{{ s.label }}</span>
+            <span class="pl-rowlist__meta">cohorts from {{ s.effective_from_year }} · {{ s.n }} outcomes</span>
+          </span>
+          {% if s.is_active %}<span class="pl-chip pl-chip--ok"><i class="bi bi-check2" aria-hidden="true"></i>Active</span>{% endif %}
+          <i class="bi bi-chevron-right pl-rowlist__go" aria-hidden="true"></i>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
 {% endblock %}

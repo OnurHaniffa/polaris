@@ -1,0 +1,192 @@
+/* Course pages (redesign task 4): the overview layout and the setup stepper.
+   The stepper (templates/includes/setup_checklist.html) is shared by the overview, setup and results pages, so
+   all three link this file. Tokens and shared components come from polaris.css; no raw colours here. */
+
+/* ---------- overview: stepper on the left, syllabus card and facts on the right ---------- */
+.pl-course { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; max-width: 1360px; }
+.pl-course__side { display: grid; gap: 18px; min-width: 0; }
+.pl-course .pl-setup { margin-bottom: 0; }
+@media (max-width: 1199.98px) { .pl-course { grid-template-columns: minmax(0, 1fr); } }
+
+.pl-syllabus { padding: 18px; gap: 10px; }
+.pl-syllabus .pl-ai-card__title { font-size: 1rem; }
+.pl-syllabus__mark { font-size: 1.05rem; line-height: 1; }
+.pl-syllabus .pl-btn-ai { justify-self: start; text-decoration: none; margin-top: 2px; }
+
+.pl-facts { margin: 0; padding: 0 18px 8px; }
+.pl-facts > div { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--pl-line); }
+.pl-facts dt { font-weight: 500; font-size: .8125rem; color: var(--pl-muted); }
+.pl-facts dd { margin: 0; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pl-facts dd.pl-facts__num { align-items: baseline; gap: 6px; }
+.pl-facts__big { font-size: 1.25rem; font-weight: 600; letter-spacing: -.02em; line-height: 1.2; }
+.pl-facts__unit { color: var(--pl-muted); font-size: .8125rem; }
+.pl-facts__people { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; width: 100%; }
+.pl-facts__people li { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pl-facts .pl-avatar { width: 26px; height: 26px; font-size: .68rem; }
+
+/* ---------- setup stepper (shared) ---------- */
+.pl-setup { margin-bottom: 24px; }
+.pl-setup__count { color: var(--pl-muted); font-size: .8125rem; font-weight: 500; white-space: nowrap; display: inline-flex; align-items: center; gap: 8px; }
+.pl-setup__track { flex: none; width: 100%; height: 6px; margin: 2px 0 4px; }
+.pl-setup__track .pl-track__fill { background: var(--pl-action); transition: width .3s ease; }
+.pl-setup__track--complete .pl-track__fill { background: var(--pl-ok-bar); }
+
+.pl-steps { list-style: none; margin: 0; padding: 4px 0 8px; }
+.pl-step { --pad: 12px; position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; gap: 4px 14px; align-items: start; padding: var(--pad) 18px; }
+.pl-step__num { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-size: .8125rem; font-weight: 600;
+  border: 1.5px solid var(--pl-line); background: var(--pl-surface); color: var(--pl-muted); position: relative; z-index: 1; }
+.pl-step--done .pl-step__num { background: var(--pl-ok-soft); border-color: transparent; color: var(--pl-ok); }
+.pl-step--next .pl-step__num { background: var(--pl-action-soft); border-color: var(--pl-action); color: var(--pl-action); }
+/* the line joining one step's circle to the next one's */
+.pl-step:not(:last-child)::before { content: ""; position: absolute; left: calc(18px + 13px); width: 2px; border-radius: 2px;
+  top: calc(var(--pad) + 28px + 4px); bottom: calc(4px - var(--pad)); background: var(--pl-line); }
+.pl-step--done:not(:last-child)::before { background: color-mix(in srgb, var(--pl-ok-bar) 45%, var(--pl-line)); }
+
+.pl-step__body { min-width: 0; padding-top: 3px; }
+.pl-step__name { font-weight: 500; line-height: 1.45; }
+.pl-step__name a { color: var(--pl-ink); text-decoration: none; }
+.pl-step__name a:hover { color: var(--pl-action); text-decoration: underline; text-underline-offset: 3px; }
+.pl-step__hint { display: block; color: var(--pl-muted); font-size: .8125rem; line-height: 1.4; margin-top: 1px; }
+.pl-step__state { display: inline-flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 6px 10px; padding-top: 4px; font-size: .8125rem; color: var(--pl-muted); white-space: nowrap; }
+.pl-step__state .bi { font-size: .95rem; }
+.pl-step--done .pl-step__state { color: var(--pl-ok); font-weight: 500; }
+.pl-step__go { --bs-btn-padding-y: 3px; --bs-btn-padding-x: 10px; --bs-btn-font-size: .8125rem; margin-top: -4px; }
+
+/* the next step stands out a little: a soft action-blue wash behind its row */
+.pl-step--next { background: linear-gradient(90deg, color-mix(in srgb, var(--pl-action-soft) 70%, transparent), transparent 70%); }
+.pl-step--next .pl-step__name a { color: var(--pl-action); }
+
+@media (max-width: 575.98px) {
+  .pl-step { grid-template-columns: 28px minmax(0, 1fr); }
+  .pl-step__state { grid-column: 2; justify-content: flex-start; padding-top: 0; }
+  .pl-step__go { margin-top: 0; }
+}
+
+/* Compact: the setup and results pages show the steps as one row of five (no hints, no action button) */
+@media (min-width: 768px) {
+  .pl-steps--row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 2px 10px 14px; gap: 6px; }
+  .pl-steps--row .pl-step { --pad: 8px; grid-template-columns: 28px minmax(0, 1fr); padding: 8px; border-radius: 10px; gap: 2px 10px; }
+  .pl-steps--row .pl-step::before { display: none; }
+  .pl-steps--row .pl-step__name { font-size: .875rem; line-height: 1.35; }
+  .pl-steps--row .pl-step__state { grid-column: 2; justify-content: flex-start; padding-top: 0; white-space: normal; }
+  .pl-steps--row .pl-step--next { background: var(--pl-action-soft); }
+}
+@media (min-width: 768px) and (max-width: 1199.98px) {
+  .pl-steps--row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (prefers-reduced-motion: reduce) { .pl-setup__track .pl-track__fill { transition: none; } }
+
+/* ======================================================================================================
+   The other course pages (redesign Task 7): setup lists, mapping grids, results, gradebook upload, forms.
+   ====================================================================================================== */
+
+/* ---------- setup: learning outcomes and assessments side by side ---------- */
+.pl-setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; max-width: 1360px; }
+@media (max-width: 1199.98px) { .pl-setup-grid { grid-template-columns: minmax(0, 1fr); } }
+.pl-panel__head--bar { align-items: center; }
+.pl-panel__title .pl-panel__count { margin-left: 4px; }
+.pl-lolist { list-style: none; margin: 0; padding: 0; }
+.pl-lolist__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 6px 12px; align-items: start; padding: 12px 18px; border-top: 1px solid var(--pl-line); }
+.pl-lolist__num { margin-top: 1px; white-space: nowrap; }
+.pl-lolist__text { font-size: .9rem; line-height: 1.5; }
+.pl-lolist__actions { display: flex; gap: 4px; flex-wrap: nowrap; }
+.pl-lolist__actions .btn { --bs-btn-padding-y: 2px; --bs-btn-padding-x: 8px; --bs-btn-font-size: .8125rem; }
+@media (max-width: 575.98px) {
+  .pl-lolist__item { grid-template-columns: auto minmax(0, 1fr); }
+  .pl-lolist__actions { grid-column: 2; }
+}
+.pl-assess { font-size: .875rem; }
+.pl-assess > :not(caption) > * > * { padding-block: 9px; }
+.pl-assess__name .pl-chip { margin-left: 4px; }
+.pl-assess thead th, .pl-assess td:not(.pl-assess__name) { white-space: nowrap; }
+.pl-assess tfoot th, .pl-assess tfoot td { border-bottom: 0; font-weight: 600; }
+.pl-assess .btn { --bs-btn-padding-y: 2px; --bs-btn-padding-x: 8px; --bs-btn-font-size: .8125rem; }
+.pl-setup-grid .pl-empty { border: 0; padding: 2rem .5rem 1rem; }
+
+/* ---------- mapping: checks, then the two grids ---------- */
+.pl-mapping { display: grid; gap: 18px; max-width: 1360px; }
+/* one full-width column at every width: side by side, the LO → PO grid hid PO 9–11 behind a scroll at 1440 */
+.pl-mapping__grids { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-items: start; }
+.pl-mapping .pl-grid-wrap { margin: 0 18px; width: fit-content; max-width: calc(100% - 36px); border: 1px solid var(--pl-line); border-radius: 10px; }
+.pl-mapping .pl-grid { margin-bottom: 0; }
+.pl-mapping .pl-grid > :not(caption) > * > * { padding-left: 6px; padding-right: 6px; }
+.pl-mapping .pl-grid > :not(caption) > * > :first-child { padding-left: 12px; }
+.pl-mapping .pl-grid > :not(caption) > * > :last-child { padding-right: 10px; }
+.pl-mapping .pl-grid > tbody > tr:last-child > *, .pl-mapping .pl-grid > tfoot > tr:last-child > * { border-bottom: 0; }
+.pl-mapping .pl-grid thead th { background: var(--pl-surface-2); }
+.pl-mapping .pl-grid tfoot th, .pl-mapping .pl-grid tfoot td { background: var(--pl-surface-2); }
+.pl-mapping .pl-grid tfoot th, .pl-mapping .pl-grid tfoot td:not(.pl-total--zero) { color: var(--pl-muted); }
+.pl-grid__caption { margin: 8px 18px 0; color: var(--pl-muted); font-size: .8rem; }
+.pl-grid-form__actions { padding: 14px 18px 18px; }
+.pl-grid-form > .pl-grid-wrap:last-child, .pl-grid-form > .pl-grid__caption:last-child { margin-bottom: 18px; }
+.pl-grid-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 18px 10px; color: var(--pl-muted); font-size: .8rem; }
+.pl-grid-legend strong { color: var(--pl-ink); font-weight: 600; margin-right: 2px; }
+
+/* ---------- results ---------- */
+.pl-results { display: grid; gap: 18px; max-width: 1360px; }
+.pl-results .pl-setup { margin-bottom: 0; }
+.pl-results__bar { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 10px 20px; }
+.pl-results__title { font-size: 1.15rem; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+.pl-results__count { color: var(--pl-muted); font-weight: 500; font-size: .95rem; margin-left: 4px; }
+.pl-results__note { margin: 2px 0 0; color: var(--pl-muted); font-size: .8125rem; max-width: 70ch; }
+.pl-results__exports .btn-outline-primary { --bs-btn-color: var(--pl-ink); --bs-btn-hover-color: var(--pl-ink); --bs-btn-hover-bg: var(--pl-surface-2);
+  --bs-btn-hover-border-color: var(--pl-muted); --bs-btn-active-color: var(--pl-ink); --bs-btn-active-bg: var(--pl-surface-2); }
+.pl-results__exports .btn-outline-primary::before { font-family: "bootstrap-icons"; font-weight: 400; color: var(--pl-muted); margin-right: 6px; vertical-align: -1px; content: "\f356"; }
+.pl-results__exports form[action*="/pdf/"] .btn::before { content: "\f63e"; }
+.pl-results__exports form[action*="/xlsx/"] .btn::before { content: "\f389"; }
+.pl-results__grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+@media (max-width: 1199.98px) { .pl-results__grid { grid-template-columns: minmax(0, 1fr); } }
+.pl-results__scores { overflow: hidden; }
+.pl-results__scores .pl-key { margin: 0; }
+.pl-sticky-wrap { max-height: 70vh; overflow: auto; }
+.pl-scores > :not(caption) > * > * { padding-block: 7px; }
+.pl-scores .pl-sticky-head th { position: sticky; top: 0; z-index: 2; background: var(--pl-surface-2); }
+.pl-scores .pl-sticky-col { position: sticky; left: 0; z-index: 1; background: var(--pl-surface); white-space: nowrap; }
+.pl-scores .pl-sticky-head .pl-sticky-col { z-index: 3; background: var(--pl-surface-2); }
+.pl-scores tfoot .pl-sticky-col, .pl-scores tfoot td { background: var(--pl-surface-2); }
+.pl-scores tfoot td, .pl-scores tfoot th { border-bottom: 0; }
+.pl-scores > .table-group-divider { border-top: 1px solid var(--pl-line); }
+.pl-results__num { color: var(--pl-muted); font-size: .78rem; margin-right: 6px; font-variant-numeric: tabular-nums; }
+.pl-results__below { font-weight: 600; }
+.pl-results__below::before { content: "↓ "; font-weight: 400; font-size: .8em; }
+.pl-results__polist { list-style: none; margin: 0; padding: 0 0 6px; }
+.pl-results__polist li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 18px; border-top: 1px solid var(--pl-line); font-size: .875rem; }
+.pl-results__poname { min-width: 0; }
+
+/* ---------- gradebook upload: steps, then panels ---------- */
+.pl-upload-page { display: grid; gap: 18px; max-width: 1200px; }
+.pl-subhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; }
+.pl-subhead__title { margin: 0; font-size: 1.15rem; font-weight: 600; letter-spacing: -.01em; }
+.pl-subhead__lead { margin: -8px 0 0; color: var(--pl-muted); font-size: .875rem; max-width: 80ch; }
+.pl-twocol { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 991.98px) { .pl-twocol { grid-template-columns: minmax(0, 1fr); } }
+.pl-stack-sm { display: grid; gap: 18px; min-width: 0; }
+.pl-wizard { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--pl-muted); font-size: .8125rem; }
+.pl-wizard li { display: inline-flex; align-items: center; gap: 8px; }
+.pl-wizard li + li::before { content: ""; width: 18px; height: 1px; background: var(--pl-line); }
+.pl-wizard__n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 600;
+  border: 1.5px solid var(--pl-line); background: var(--pl-surface); }
+.pl-wizard [aria-current="step"] { color: var(--pl-ink); font-weight: 500; }
+.pl-wizard [aria-current="step"] .pl-wizard__n { background: var(--pl-action); border-color: var(--pl-action); color: var(--pl-surface); }
+.pl-wizard .is-done .pl-wizard__n { background: var(--pl-ok-soft); border-color: transparent; color: var(--pl-ok); }
+@media (max-width: 575.98px) { .pl-wizard li + li::before { display: none; } }
+.pl-dropzone--plain { padding: 1.75rem 1rem; border-width: 1.5px; background: var(--pl-canvas); }
+.pl-dropzone--plain .pl-dropzone__icon { font-size: 1.6rem; color: var(--pl-action); }
+.pl-dropzone--plain:hover { border-color: var(--pl-action); }
+.pl-sample { border: 1px solid var(--pl-line); border-radius: 10px; margin-bottom: 12px; }
+.pl-sample .table { margin: 0; }
+.pl-sample .table > tbody > tr:last-child > * { border-bottom: 0; }
+.pl-filelist { list-style: none; margin: 0; padding: 0; }
+.pl-filelist li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 10px; padding: 10px 18px; border-top: 1px solid var(--pl-line); font-size: .875rem; }
+.pl-filelist .bi { color: var(--pl-muted); grid-row: span 2; }
+.pl-filelist a { overflow-wrap: anywhere; }
+.pl-filelist__meta { color: var(--pl-muted); font-size: .78rem; }
+.pl-mapform__table { font-size: .875rem; }
+.pl-mapform__table .form-select { min-width: 12rem; }
+
+/* ---------- forms on course pages (LO, assessment, confirm delete) ---------- */
+.pl-formcard { max-width: 48rem; padding: 18px 22px 20px; }
+.pl-formcard__title { font-size: 1.1rem; font-weight: 600; letter-spacing: -.01em; margin: 0 0 16px; }
+.pl-formcard .form-label { font-weight: 500; font-size: .875rem; }
+.pl-confirm { max-width: 40rem; }

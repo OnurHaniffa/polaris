@@ -1,0 +1,5 @@
+{% comment %}
+"From the document" plus the sentence the value was read from. Param: quote.
+The quote is shown on hover (title, which Bootstrap turns into a tooltip), on keyboard focus (the same tooltip;
+the chip is focusable) and read by screen readers (the hidden text).
+{% endcomment %}<span class="pl-chip pl-chip-document pl-origin" tabindex="0" title="{{ quote }}" data-bs-toggle="tooltip" data-bs-title="Source in the syllabus: “{{ quote }}”"><i class="bi bi-file-earmark-text" aria-hidden="true"></i>From the document<span class="visually-hidden">. Source in the syllabus: {{ quote }}</span></span>

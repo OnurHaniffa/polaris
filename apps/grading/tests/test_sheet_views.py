@@ -1,3 +1,4 @@
+import re
 from decimal import Decimal
 
 import pytest
@@ -156,3 +157,28 @@ def test_history_hint_sits_with_the_sheet_instructions(course, client):
     client.force_login(instructor)
     html = client.get(reverse("grading:sheet", kwargs={"offering_id": offering.id})).content.decode()
     assert html.index("Right-click a cell") > html.index("Type a score and press")
+
+
+def test_sheet_has_toolbar_and_status_chips(course, client):
+    # Redesign (Task 5): a toolbar above the spreadsheet with the student count and the upload link, and a
+    # "Published" / "Draft" chip in every column header.
+    offering, instructor = course
+    published = AssessmentFactory(offering=offering, name="Midterm I", position=0, published=True)
+    draft = AssessmentFactory(offering=offering, name="Project", position=1)
+    for _ in range(3):
+        EnrollmentFactory(offering=offering)
+    client.force_login(instructor)
+    html = client.get(reverse("grading:sheet", kwargs={"offering_id": offering.id})).content.decode()
+
+    toolbar = html[html.index('class="pl-sheet-toolbar') : html.index("<table")]
+    assert "3 students" in toolbar
+    upload_url = reverse("grading:upload", kwargs={"offering_id": offering.id})
+    assert re.search(rf'<a [^>]*href="{re.escape(upload_url)}"[^>]*>(?:\s|<[^>]+>)*Upload grades', toolbar)
+
+    thead = html[html.index("<thead") : html.index("</thead>")]
+    heads = thead.split('<th scope="col"')[2:]  # [0] is before the row, [1] is the Student column
+    assert len(heads) == 2
+    chip = r'<span class="pl-chip[^"]*"[^>]*>(?:\s|<[^>]+>)*{}\s*<'
+    for head, assessment, state in [(heads[0], published, "Published"), (heads[1], draft, "Draft")]:
+        assert assessment.name in head
+        assert re.search(chip.format(state), head), f"{assessment.name} header has no {state} chip"

@@ -1,21 +1,27 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Match columns · {{ offering.course.code }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/course.css' %}">{% endblock %}
 {% block content %}
 {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
 
-<h2 class="h4">Match the columns</h2>
-<p class="text-body-secondary">
+<div class="pl-upload-page">
+<div class="pl-subhead">
+  <h2 class="pl-subhead__title">Match the columns</h2>
+  {% include "includes/upload_steps.html" with current=2 only %}
+</div>
+<p class="pl-subhead__lead">
   <strong>{{ job.original_filename }}</strong> has {{ row_count }} row{{ row_count|pluralize }}.
   We guessed what each column holds. Check every dropdown, then continue. Still nothing is saved.
 </p>
 
-<form method="post">
+<form method="post" class="pl-panel pl-mapform">
   {% csrf_token %}
   {% if form.non_field_errors %}
-    <div class="alert alert-danger" role="alert">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>
+    <div class="alert alert-danger m-3" role="alert">{% for e in form.non_field_errors %}{{ e }} {% endfor %}</div>
   {% endif %}
   <div class="table-responsive">
-    <table class="table align-middle">
+    <table class="table align-middle pl-mapform__table">
       <thead>
         <tr><th scope="col">Column</th><th scope="col">Name in the file</th><th scope="col">First values</th><th scope="col">Means</th></tr>
       </thead>
@@ -32,7 +38,7 @@
               {% endfor %}
             </select>
             {% if forloop.counter0 in fuzzy_cols %}
-              <span class="badge text-bg-warning mt-1">Best guess, please check</span>
+              <span class="pl-chip pl-chip--warn mt-1"><i class="bi bi-question-circle" aria-hidden="true"></i>Best guess, please check</span>
             {% endif %}
           </td>
         </tr>
@@ -40,9 +46,10 @@
       </tbody>
     </table>
   </div>
-  <div class="d-flex gap-2">
+  <div class="pl-panel__foot pl-formactions">
     <button class="btn btn-primary">Check the file</button>
     <a class="btn btn-outline-secondary" href="{% url 'grading:upload' offering_id=offering.pk %}">Upload a different file</a>
   </div>
 </form>
+</div>
 {% endblock %}

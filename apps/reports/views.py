@@ -11,6 +11,7 @@ from apps.accounts.models import User
 from apps.accounts.permissions import can_view_student, head_program_or_404
 from apps.catalog.models import ProgramOutcome, Term
 from apps.catalog.selectors import default_report_term
+from apps.core.navigation import offering_tabs
 from apps.scoring.aggregates import attainment_students as attainment_students_for
 
 from . import selectors
@@ -51,6 +52,7 @@ def department_student_po(request, user_id, po_id):
 def course_results(request, offering, perms_for):
     ctx = selectors.course_results_context(offering)
     ctx["perms_for"] = perms_for
+    ctx["tabs"] = offering_tabs(offering, "reports:results")
     return render(request, "reports/course_results.html", ctx)
 
 
@@ -172,7 +174,12 @@ def _history_response(request, context, scope_kwargs):
 def offering_history(request, *, offering, perms_for, **_):
     return _history_response(
         request,
-        {"offering": offering, "perms_for": perms_for, "title": f"History · {offering.course.code} {offering.term.name}"},
+        {
+            "offering": offering,
+            "perms_for": perms_for,
+            "tabs": offering_tabs(offering, "reports:history"),
+            "title": f"History · {offering.course.code} {offering.term.name}",
+        },
         {"offering": offering},
     )
 

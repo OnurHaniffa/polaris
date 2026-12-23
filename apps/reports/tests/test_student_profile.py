@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from html.parser import HTMLParser
 
 import pytest
 from django.urls import reverse
@@ -25,6 +26,36 @@ def _row(ctx, po):
     return next(r for r in ctx["rows"] if r.po.id == po.id)
 
 
+class _TableRows(HTMLParser):
+    """Collects the text of every cell, row by row, the way a screen reader names a table row."""
+
+    def __init__(self):
+        super().__init__()
+        self.rows: list[list[str]] = []
+        self._cell: list[str] | None = None
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "tr":
+            self.rows.append([])
+        elif tag in ("td", "th") and self.rows:
+            self._cell = []
+
+    def handle_endtag(self, tag):
+        if tag in ("td", "th") and self._cell is not None:
+            self.rows[-1].append(" ".join("".join(self._cell).split()))
+            self._cell = None
+
+    def handle_data(self, data):
+        if self._cell is not None:
+            self._cell.append(data)
+
+
+def _table_rows(html: str) -> list[list[str]]:
+    parser = _TableRows()
+    parser.feed(html)
+    return parser.rows
+
+
 def test_elif_sees_the_slide_numbers(client):
     data = elif_scenario()
     client.force_login(data.student)
@@ -33,6 +64,24 @@ def test_elif_sees_the_slide_numbers(client):
     assert display(_row(resp.context, data.po1).score) == "85.0"
     assert display(_row(resp.context, data.po2).score) == "82.9"
     assert b"85.0" in resp.content and b"82.9" in resp.content
+
+
+def test_profile_has_page_head_and_po_rows(client):
+    data = elif_scenario()
+    client.force_login(data.student)
+    resp = client.get(reverse("student:profile"))
+    html = resp.content.decode()
+
+    assert "pl-pagehead" in html
+    assert data.student.get_full_name() in html
+    # e2e/test_golden_paths.py finds each PO by its row name, "^<number> <short name>": the first cell is the
+    # number and the second starts with the short name (its evidence line may follow in the same cell).
+    table = _table_rows(html)
+    for row in resp.context["rows"]:
+        number, name = str(row.po.number), row.po.short_name
+        assert any(
+            len(cells) > 1 and cells[0] == number and (cells[1] == name or cells[1].startswith(name + " ")) for cells in table
+        ), f"no row starting '{number} {name}'"
 
 
 def test_chart_uses_the_same_rounded_numbers_as_the_table():

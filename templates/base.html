@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}POlaris{% endblock %} · POlaris</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <link rel="stylesheet" href="{% static 'vendor/bootstrap.min.css' %}">
   <link rel="stylesheet" href="{% static 'css/polaris.css' %}">
   <script>
@@ -21,12 +25,27 @@
 <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
   <a class="visually-hidden-focusable" href="#main">Skip to content</a>
 
-  {% include "includes/navbar.html" %}
-
-  <main id="main" class="container-xxl py-4{% if assistant_enabled %} pl-has-launcher{% endif %}">
-    {% block breadcrumbs %}{% endblock %}
-    {% block content %}{% endblock %}
-  </main>
+  {# Signed-in pages get the app frame (sidebar + app bar); the login and password pages stay bare. #}
+  {% if user.is_authenticated %}
+  <div class="pl-app">
+    <aside class="pl-sidebar offcanvas-lg offcanvas-start" tabindex="-1" id="pl-sidebar" aria-label="Sidebar">
+      {% include "includes/sidebar.html" %}
+    </aside>
+    <div class="pl-main">
+      <header class="pl-appbar">
+        <button type="button" class="pl-iconbtn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#pl-sidebar"
+                aria-controls="pl-sidebar" aria-label="Open navigation"><i class="bi bi-list" aria-hidden="true"></i></button>
+        <div class="pl-appbar__crumbs">{% block breadcrumbs %}{% if offering and tabs %}{% include "includes/offering_crumbs.html" %}{% endif %}{% endblock %}</div>
+        <div class="pl-appbar__actions">{% if assistant_enabled %}{% include "assistant/launcher.html" %}{% endif %}</div>
+      </header>
+  {% endif %}
+      <main id="main" class="pl-content{% if not user.is_authenticated %} pl-content--bare{% endif %}">
+        {% block content %}{% endblock %}
+      </main>
+  {% if user.is_authenticated %}
+    </div>
+  </div>
+  {% endif %}
 
   {% if assistant_enabled %}{% include "assistant/panel.html" %}{% endif %}
 

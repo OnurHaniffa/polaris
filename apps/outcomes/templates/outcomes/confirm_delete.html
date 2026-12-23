@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}{{ impact.title }}{% endblock %}
 {% block content %}
-<div style="max-width: 40rem">
-  {% if not as_modal %}{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}{% endif %}
-  <div class="{% if not as_modal %}card{% endif %}">
+{% if not as_modal %}{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}{% endif %}
+<div class="pl-confirm">
+  <div class="{% if not as_modal %}pl-panel{% endif %}">
   {% partialdef body inline %}
     <div class="modal-header">
       <h2 class="modal-title h5">{{ impact.title }}</h2>

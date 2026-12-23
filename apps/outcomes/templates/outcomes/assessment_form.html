@@ -1,9 +1,11 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{% if assessment %}Edit {{ assessment.name }}{% else %}New assessment{% endif %}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/course.css' %}">{% endblock %}
 {% block content %}
-<div style="max-width: 48rem">
-  {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
-  <h2 class="h4 mb-3">{% if assessment %}Edit {{ assessment.name }}{% else %}New assessment{% endif %}</h2>
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+<section class="pl-panel pl-formcard">
+  <h2 class="pl-formcard__title">{% if assessment %}Edit {{ assessment.name }}{% else %}New assessment{% endif %}</h2>
   <form method="post" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}
@@ -32,5 +34,5 @@
       <a class="btn btn-link" href="{% url 'outcomes:setup' offering_id=offering.pk %}#assessments">Cancel</a>
     </div>
   </form>
-</div>
+</section>
 {% endblock %}

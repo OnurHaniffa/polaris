@@ -1,0 +1,203 @@
+/* Syllabus reader pages (redesign Task 6, 24 Dec 2026): upload (start.html), reading (job.html), review (review.html).
+   The review is the AI moment of the demo, laid out like Storyblok's editor: one sticky toolbar, the things to check
+   first, sections as panels, and every value labelled with where it came from. Violet only where the AI is.
+   Colours come from the tokens in static/css/polaris.css (white text on the AI gradient is the one exception). */
+
+.pl-review, .pl-ingest { --pl-gutter-end: max(28px, env(safe-area-inset-right, 0px)); }
+@media (max-width: 991.98px) { .pl-review, .pl-ingest { --pl-gutter-end: max(16px, env(safe-area-inset-right, 0px)); } }
+
+/* the ✦ tile in front of the reader's titles (same shape as the Ask POlaris avatar) */
+.pl-ai-mark { width: 34px; height: 34px; border-radius: 10px; flex: none; display: grid; place-items: center;
+  color: #fff; background: var(--pl-ai-gradient); font-size: 1rem; line-height: 1; }
+
+.pl-dot { font-size: .45rem; color: var(--pl-star); }
+
+/* ---------- review: the toolbar. Full width, right under the page head; sticks under the app bar. ---------- */
+.pl-review-bar {
+  position: sticky; top: var(--pl-appbar-h, 56px); z-index: 1010;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px;
+  margin: -24px calc(-1 * var(--pl-gutter-end)) 20px calc(-1 * var(--pl-gutter));
+  padding: 12px var(--pl-gutter-end) 12px var(--pl-gutter);
+  background: var(--pl-surface); border-bottom: 1px solid var(--pl-line);
+}
+.pl-review-bar__id { display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1 1 420px; }
+.pl-review-bar .pl-ai-mark { width: 32px; height: 32px; font-size: .95rem; }
+.pl-review-bar__text { min-width: 0; }
+.pl-review-bar__title { margin: 0; font-size: 1rem; font-weight: 600; line-height: 1.35; letter-spacing: -.01em; text-wrap: pretty; }
+.pl-review-bar__file { overflow-wrap: anywhere; }
+.pl-review-bar__note { margin: 1px 0 0; color: var(--pl-muted); font-size: .8125rem; }
+.pl-review-bar__status { flex: none; }
+.pl-review-bar__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pl-review-bar .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.pl-btn-discard {
+  --bs-btn-color: var(--pl-bad); --bs-btn-bg: var(--pl-surface); --bs-btn-border-color: var(--pl-line);
+  --bs-btn-hover-color: var(--pl-bad); --bs-btn-hover-bg: var(--pl-bad-soft); --bs-btn-hover-border-color: var(--pl-bad);
+  --bs-btn-active-color: var(--pl-bad); --bs-btn-active-bg: var(--pl-bad-soft); --bs-btn-active-border-color: var(--pl-bad);
+}
+@media (max-width: 575.98px) {
+  .pl-review-bar { padding-block: 10px; gap: 8px; }
+  .pl-review-bar .pl-ai-mark { display: none; }
+  .pl-review-bar__id { flex-basis: 100%; align-items: flex-start; gap: 8px; }
+  .pl-review-bar__title { font-size: .9375rem; }
+  .pl-review-bar__note { font-size: .75rem; }
+  .pl-review-bar__actions { width: 100%; flex-wrap: nowrap; gap: 6px; }
+  .pl-review-bar__actions .btn { flex: 1 1 auto; padding-inline: 8px; font-size: .8125rem; white-space: nowrap; }
+  .pl-review-bar__actions .btn .bi { display: none; }
+}
+
+/* ---------- review: the panels ---------- */
+.pl-review__body { display: grid; gap: 18px; max-width: 1280px; }
+.pl-review__top { display: grid; gap: 18px; align-items: start; }
+@media (min-width: 1200px) { .pl-review__top:has(> .pl-review-check) { grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); } }
+.pl-review__hint { margin: 8px 0 0; color: var(--pl-muted); font-size: .8125rem; }
+.pl-review__match { margin: 14px 0 0; }
+
+/* things to check: soft rows with an icon, as on the department page's "Needs attention" */
+.pl-flags { list-style: none; margin: 0; padding: 0 18px 18px; display: grid; gap: 8px; }
+.pl-flags--inline { padding: 14px 0 0; }
+.pl-flag { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; padding: 9px 12px;
+  border-radius: 10px; background: var(--pl-warn-soft); font-size: .875rem; }
+.pl-flag > .bi { color: var(--pl-warn); line-height: 1.4; }
+.pl-flag--bad { background: var(--pl-bad-soft); }
+.pl-flag--bad > .bi { color: var(--pl-bad); }
+.pl-flag--info { background: var(--pl-action-soft); }
+.pl-flag--info > .bi { color: var(--pl-action); }
+.pl-flag .form-check { margin-bottom: 0; }
+
+/* course facts */
+.pl-ingest-facts { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0; }
+.pl-ingest-facts > div { flex: 0 1 auto; min-width: 56px; }
+.pl-ingest-facts > .pl-ingest-facts__wide { flex: 1 1 200px; }
+.pl-ingest-facts dt { color: var(--pl-muted); font-size: .78rem; font-weight: 500; }
+.pl-ingest-facts dd { margin: 0; font-weight: 500; }
+
+/* origin chip with the source quote (includes/origin_chip.html) */
+.pl-origin { position: relative; cursor: help; }  /* keeps its hidden quote inside it */
+/* Bootstrap puts tooltips at the end of <body>; a source quote needs more room than its 200px default */
+.tooltip { --bs-tooltip-max-width: 320px; --bs-tooltip-font-size: .8125rem; }
+
+/* learning outcomes: number, text, where it came from */
+.pl-lo-list { list-style: none; margin: 0; padding: 0 18px 8px; }
+.pl-lo { display: grid; grid-template-columns: 60px minmax(0, 1fr) minmax(150px, auto); gap: 8px 16px; align-items: start;
+  padding: 12px 0; border-top: 1px solid var(--pl-line); }
+.pl-lo:first-child { border-top: 0; padding-top: 2px; }
+.pl-lo__num { justify-self: start; display: inline-flex; align-items: center; gap: 2px; height: 24px; margin-top: 7px; padding: 0 8px;
+  border-radius: 6px; background: var(--pl-action-soft); color: var(--pl-action); font-weight: 600; font-size: .75rem; white-space: nowrap; }
+.pl-lo--new .pl-lo__num { background: transparent; border: 1px dashed var(--pl-line); color: var(--pl-muted); font-weight: 500; }
+.pl-lo__field textarea { resize: vertical; }
+.pl-lo__meta { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; padding-top: 7px; }
+.pl-remove { margin: 0; min-height: 0; font-size: .8125rem; color: var(--pl-muted); }
+@media (max-width: 767.98px) {
+  .pl-lo { grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num meta" "field field"; }
+  .pl-lo__num { grid-area: num; margin-top: 0; }
+  .pl-lo__field { grid-area: field; }
+  .pl-lo__meta { grid-area: meta; flex-direction: row; justify-content: flex-end; align-items: center; gap: 14px; padding-top: 0; }
+}
+
+/* assessments */
+.pl-assessments { --bs-table-bg: transparent; min-width: 720px; margin-bottom: 6px; }
+.pl-assessments > :not(caption) > * > * { padding-block: 8px; }
+/* Bootstrap's .visually-hidden is position:absolute. Without a positioned cell around it, a hidden label in a column
+   scrolled out of view escapes the scroll box and widens the whole page on a phone. */
+.pl-assessments > :not(caption) > * > *, .pl-rgrid tfoot > tr > * { position: relative; }
+.pl-assessments > tbody > tr:last-child > * { border-bottom: 0; }
+.pl-assessments > :not(caption) > * > :last-child { padding-right: 18px; }
+.pl-assessment__name { min-width: 13rem; }
+.pl-assessment__kind { width: 11rem; }
+.pl-assessment__num { width: 7rem; }
+.pl-assessment--new .pl-assessment__name .form-control { border-style: dashed; }
+
+/* weights: legend, the two grids side by side when they fit, then the AI's reasons */
+.pl-origin-legend { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px 22px; color: var(--pl-muted); font-size: .8rem; }
+.pl-origin-legend li { display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 575.98px) {
+  .pl-origin-legend { display: grid; gap: 8px; }
+  .pl-origin-legend li { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); align-items: center; }
+  .pl-origin-legend .pl-chip { justify-self: start; }
+}
+.pl-weights { display: flex; flex-wrap: wrap; gap: 22px 44px; align-items: flex-start; }
+.pl-weights__grid { flex: 0 1 auto; min-width: 0; max-width: 100%; }
+
+.pl-rgrid { --bs-table-bg: transparent; margin-bottom: 0; }
+.pl-rgrid__caption { margin: 0 0 8px; color: var(--pl-muted); font-size: .8125rem; max-width: 52ch; }
+.pl-rgrid thead th, .pl-rgrid .pl-grid__rowhead { background: var(--pl-surface); }
+.pl-panel .pl-rgrid > :not(caption) > * > * { padding-left: 8px; padding-right: 8px; }
+.pl-rgrid .pl-grid__rowhead { padding-left: 0 !important; }
+.pl-rgrid .pl-cell { min-width: 4.5rem; }
+/* Origin tints. Bootstrap paints every table cell with `.table > :not(caption) > * > *`, which outranks the
+   single-class .pl-cell--* rules in polaris.css, so the review grid restates them one level more specific. */
+.pl-rgrid > tbody > tr > .pl-cell--document { background-color: var(--pl-origin-document); }
+.pl-rgrid > tbody > tr > .pl-cell--derived { background-color: var(--pl-origin-derived); }
+.pl-rgrid > tbody > tr > .pl-cell--ai_suggested { background-color: var(--pl-origin-ai); }
+.pl-rgrid .pl-cell__input { width: 4rem; background-color: transparent; }
+.pl-rgrid .pl-cell__input:focus { background-color: var(--pl-surface); }
+.pl-rgrid .pl-cell__mark { top: 5px; right: 7px; font-size: .625rem; line-height: 1; }
+.pl-rgrid .pl-cell--document .pl-cell__mark { color: var(--pl-action); }
+.pl-rgrid .pl-cell--derived .pl-cell__mark { color: var(--pl-derived); }
+.pl-rgrid .pl-cell--ai_suggested .pl-cell__mark { color: var(--pl-ai); font-size: .7rem; top: 4px; }
+.pl-rgrid .pl-cell--edited .pl-cell__mark { color: var(--pl-muted); }
+.pl-rgrid tfoot > tr > * { border-bottom: 0; color: var(--pl-muted); font-size: .8rem; font-weight: 500; }
+
+.pl-ai-reasons { margin-top: 20px; padding: 14px 16px 16px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--pl-ai) 30%, var(--pl-line)); background: var(--pl-surface); }
+.pl-ai-reasons:not(:has(.pl-ai-reason)) { display: none; }
+.pl-ai-reasons__title { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .9375rem; font-weight: 600; color: var(--pl-ai-text, var(--pl-ai)); }
+.pl-ai-reasons__note { margin: 2px 0 10px; color: var(--pl-muted); font-size: .8125rem; }
+.pl-ai-reasons__list { list-style: none; margin: 0; padding: 0; }
+.pl-ai-reason { display: grid; grid-template-columns: auto minmax(9.5rem, auto) minmax(0, 1fr); gap: 4px 14px; align-items: baseline;
+  padding: 8px 0; border-top: 1px solid var(--pl-line); font-size: .875rem; }
+.pl-ai-reason:first-child { border-top: 0; }
+.pl-ai-reason__what { font-weight: 500; white-space: nowrap; }
+.pl-ai-reason__value { display: inline-block; min-width: 2.25rem; margin-left: 6px; padding: 1px 8px; border-radius: 6px; text-align: center;
+  background: var(--pl-origin-ai); font-weight: 600; }
+.pl-ai-reason__why { color: var(--pl-muted); }
+@media (max-width: 575.98px) {
+  .pl-ai-reason { grid-template-columns: auto minmax(0, 1fr); }
+  .pl-ai-reason__why { grid-column: 1 / -1; }
+}
+
+/* ---------- upload and reading ---------- */
+.pl-ingest { display: grid; gap: 18px; max-width: 880px; }
+
+.pl-ingest-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; color: var(--pl-muted); font-size: .8125rem; }
+.pl-ingest-steps li { display: inline-flex; align-items: center; gap: 8px; }
+.pl-ingest-steps li + li::before { content: ""; width: 22px; height: 1px; background: var(--pl-line); }
+@media (max-width: 575.98px) { .pl-ingest-steps { gap: 8px 14px; } .pl-ingest-steps li + li::before { display: none; } }
+.pl-ingest-steps__n { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; flex: none;
+  border: 1px solid var(--pl-line); background: var(--pl-surface); font-weight: 600; font-size: .72rem; }
+.pl-ingest-steps [aria-current="step"] { color: var(--pl-ink); font-weight: 500; }
+.pl-ingest-steps [aria-current="step"] .pl-ingest-steps__n { background: var(--pl-action); border-color: var(--pl-action); color: var(--pl-surface); }
+.pl-ingest-steps .is-done .pl-ingest-steps__n { background: var(--pl-ok-soft); border-color: transparent; color: var(--pl-ok); }
+
+.pl-upload { padding: 22px 24px 24px; border-radius: var(--pl-radius-panel); gap: 18px; }
+.pl-upload__head { display: flex; gap: 14px; align-items: flex-start; }
+.pl-upload__title { margin: 2px 0 4px; font-size: 1.125rem; font-weight: 600; letter-spacing: -.01em; }
+.pl-upload .pl-ai-card__lead { max-width: 62ch; }
+.pl-upload .pl-dropzone { gap: 4px; padding: 2rem 1rem; border: 1.5px dashed color-mix(in srgb, var(--pl-ai) 35%, var(--pl-line));
+  border-radius: 12px; background: var(--pl-canvas); }
+.pl-upload .pl-dropzone:hover { border-color: var(--pl-ai); }
+.pl-upload .pl-dropzone:focus-within, .pl-upload .pl-dropzone.is-dragover { border-color: var(--pl-action); background: var(--pl-action-soft);
+  box-shadow: 0 0 0 3px var(--bs-focus-ring-color); }
+.pl-dropzone__icon { font-size: 1.75rem; line-height: 1; color: var(--pl-ai); margin-bottom: 4px; }
+.pl-dropzone__name { font-weight: 500; font-size: .875rem; }
+.pl-upload__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 16px; }
+.pl-upload__actions .pl-btn-ai { padding: 8px 16px; }
+@media (max-width: 575.98px) { .pl-upload { padding: 18px 16px 20px; } .pl-upload__head .pl-ai-mark { display: none; } }
+
+.pl-uploads { list-style: none; margin: 0; padding: 0 0 4px; }
+.pl-uploads li { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-top: 1px solid var(--pl-line); }
+.pl-uploads li > .bi { color: var(--pl-muted); font-size: 1.05rem; }
+.pl-uploads__file { min-width: 0; flex: 1; display: grid; }
+.pl-uploads__file a { color: var(--pl-ink); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
+.pl-uploads__file a:hover { color: var(--pl-action); text-decoration: underline; }
+.pl-uploads__when { color: var(--pl-muted); font-size: .8125rem; }
+
+.pl-job__title { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 1.125rem; font-weight: 600; overflow-wrap: anywhere; }
+.pl-job__title .bi { color: var(--pl-muted); }
+.pl-job > .card { padding: 18px 20px; }
+.pl-job--pending > .card, .pl-job--processing > .card { border: 1.5px solid transparent;
+  background: linear-gradient(var(--pl-surface), var(--pl-surface)) padding-box, var(--pl-ai-gradient) border-box; }
+.pl-job .spinner-border { color: var(--pl-ai) !important; }  /* beats Bootstrap's .text-primary utility */
+.pl-job--failed > .card { border-color: transparent !important; background: var(--pl-bad-soft); }
+.pl-job .text-danger { color: var(--pl-bad) !important; }
+.pl-job--applied > .card, .pl-job--ready > .card { border-color: color-mix(in srgb, var(--pl-ok-bar) 45%, var(--pl-line)) !important; }

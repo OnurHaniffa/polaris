@@ -231,3 +231,5 @@ staticfiles/
 # POlaris additions (spec §10.3)
 *.sqlite3
 junit.xml
+# design-review screenshots (uv run pytest -m screens)
+screens/

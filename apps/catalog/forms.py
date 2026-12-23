@@ -139,10 +139,15 @@ class POSetCopyForm(BootstrapFormMixin, forms.Form):
 
 
 class EnrollmentImportForm(forms.Form):
-    offering = forms.ModelChoiceField(queryset=CourseOffering.objects.none(), label="Course offering")
+    offering = forms.ModelChoiceField(
+        queryset=CourseOffering.objects.none(),
+        label="Course offering",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
     file = forms.FileField(
         label="Class list (CSV)",
         help_text="Columns: student_number, email, first_name, last_name, cohort_year",
+        widget=forms.ClearableFileInput(attrs={"class": "form-control"}),
     )
 
     def __init__(self, *args, program, **kwargs):

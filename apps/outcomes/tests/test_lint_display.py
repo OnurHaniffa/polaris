@@ -24,7 +24,7 @@ def test_snapshot_reads_the_saved_mapping(course):
 
 
 def test_many_snapshots_cost_four_queries(course, django_assert_num_queries):
-    others = [OfferingFactory(course__program=course.program, term=course.term) for _ in range(4)]
+    others = [OfferingFactory(course__program=course.program, course__code=f"OTHER {i}", term=course.term) for i in range(4)]
     ids = [course.offering.pk] + [o.pk for o in others]
     with django_assert_num_queries(4):
         snaps = snapshot_mappings(ids)
@@ -33,7 +33,7 @@ def test_many_snapshots_cost_four_queries(course, django_assert_num_queries):
 
 
 def test_counts_mark_empty_courses(course):
-    empty = OfferingFactory(course__program=course.program, term=course.term)
+    empty = OfferingFactory(course__program=course.program, course__code="OTHER 9", term=course.term)
     counts = lint_counts([course.offering.pk, empty.pk])
     assert counts[empty.pk].empty and counts[empty.pk].errors == 0
     assert counts[course.offering.pk].errors == 4  # 2 LOs × (L001 + L002)

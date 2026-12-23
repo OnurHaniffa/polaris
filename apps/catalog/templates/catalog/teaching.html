@@ -1,35 +1,52 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}My courses{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/lists.css' %}">{% endblock %}
 {% block content %}
-  <h1 class="h3 mb-4">My courses</h1>
-  {% if offerings %}
-    <div class="table-responsive">
-      <table class="table align-middle">
-        <thead>
-          <tr><th scope="col">Course</th><th scope="col">Term</th><th scope="col">Section</th>
-              <th scope="col" class="text-end">Students</th><th scope="col">Status</th><th scope="col">Setup</th></tr>
-        </thead>
-        <tbody>
-          {% for o in offerings %}
-            <tr>
-              <td><a href="{% url 'catalog:offering' offering_id=o.pk %}">{{ o.course.code }} · {{ o.course.title }}</a></td>
-              <td>{{ o.term.name }}</td>
-              <td>{{ o.section }}</td>
-              <td class="text-end tabular-nums">{{ o.student_count }}</td>
-              <td>
-                {% if o.term.status == "closed" %}<span class="badge text-bg-secondary">🔒 Closed</span>
-                {% elif o.term.status == "planned" %}<span class="badge text-bg-info">Planned</span>
-                {% else %}<span class="badge text-bg-success">Open</span>{% endif %}
-              </td>
-              <td>
-                <span class="small pl-num{% if o.setup.is_complete %} text-success{% endif %}">{{ o.setup.done_count }}/5</span>
-                {% include "includes/lint_list.html#badge" with counts=o.lint only %}
-              </td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+  <header class="pl-pagehead">
+    <div class="pl-pagehead__row">
+      <div>
+        <h1 class="pl-pagehead__title">My courses</h1>
+        <p class="pl-pagehead__lead">The sections you teach. Open one to set it up, enter grades and see its results.</p>
+      </div>
     </div>
+  </header>
+  {% if offerings %}
+    <section class="pl-panel" aria-labelledby="courses-title">
+      <div class="pl-panel__head">
+        <h2 class="pl-panel__title" id="courses-title">Courses</h2>
+        <span class="pl-panel__count">{{ offerings|length }} section{{ offerings|length|pluralize }}</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table align-middle pl-list">
+          <thead>
+            <tr><th scope="col">Course</th><th scope="col">Term</th><th scope="col">Section</th>
+                <th scope="col" class="text-end">Students</th><th scope="col">Status</th><th scope="col">Setup</th></tr>
+          </thead>
+          <tbody>
+            {% for o in offerings %}
+              <tr>
+                <td class="pl-list__course"><a href="{% url 'catalog:offering' offering_id=o.pk %}">{{ o.course.code }} · {{ o.course.title }}</a></td>
+                <td class="text-nowrap">{{ o.term.name }}</td>
+                <td>{{ o.section }}</td>
+                <td class="text-end tabular-nums">{{ o.student_count }}</td>
+                <td>
+                  {% if o.term.status == "closed" %}<span class="pl-chip pl-chip--muted"><i class="bi bi-lock" aria-hidden="true"></i>Closed</span>
+                  {% elif o.term.status == "planned" %}<span class="pl-chip pl-chip--info"><i class="bi bi-calendar-event" aria-hidden="true"></i>Planned</span>
+                  {% else %}<span class="pl-chip pl-chip--ok"><i class="bi bi-circle-fill pl-chip__dot" aria-hidden="true"></i>Open</span>{% endif %}
+                </td>
+                <td>
+                  <div class="pl-list__setup">
+                    <span class="pl-list__steps{% if o.setup.is_complete %} is-complete{% endif %}">{{ o.setup.done_count }}/5</span>
+                    {% include "includes/lint_list.html#badge" with counts=o.lint only %}
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
   {% else %}
     {% include "includes/empty_state.html" with title="You're not teaching any courses yet" message="When the department head assigns you to a course offering, it appears here." action_url=department_offerings_url action_label="See all the department's offerings" only %}
   {% endif %}
