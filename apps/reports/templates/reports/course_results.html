@@ -1,7 +1,8 @@
 {% extends "base.html" %}
-{% load polaris %}
+{% load polaris static %}
 
 {% block title %}{{ offering.course.code }} · results{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/course.css' %}">{% endblock %}{# the setup stepper #}
 
 {% block content %}
 <nav aria-label="breadcrumb">

@@ -1,28 +1,103 @@
-{# Params: status (SetupStatus), offering, can_manage_enrollment (bool) #}
-<section class="card mb-4" aria-labelledby="checklist-title-{{ offering.pk }}">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-baseline mb-2">
-      <h2 class="h6 mb-0" id="checklist-title-{{ offering.pk }}">Setup checklist</h2>
-      <span class="small text-body-secondary">{{ status.done_count }} of 5 done</span>
-    </div>
-    <div class="progress mb-3" style="height: .4rem" role="progressbar" aria-label="Setup progress"
+{% comment %}
+  The setup stepper: five numbered steps, in order. Shared by the overview, setup and results pages, which all
+  link static/css/pages/course.css.
+  Params: status (SetupStatus), offering, can_manage_enrollment (bool).
+  Optional: student_count (the overview passes it: shown on the students step); detailed (the overview: a hint
+  under each step and an Open button on the next one; without it the steps sit in one compact row).
+  Counts come only from status and student_count: no extra queries. A step's state is always a word as well as
+  a colour (screen readers hear "Done:" / "To do:").
+{% endcomment %}
+{% url 'outcomes:setup' offering_id=offering.pk as setup_url %}
+{% url 'outcomes:mapping' offering_id=offering.pk as mapping_url %}
+<section class="pl-panel pl-setup" aria-labelledby="checklist-title-{{ offering.pk }}">
+  <div class="pl-panel__head">
+    <h2 class="pl-panel__title" id="checklist-title-{{ offering.pk }}">Setup checklist</h2>
+    <span class="pl-setup__count">{{ status.done_count }} of 5 done</span>
+    <div class="pl-track pl-setup__track{% if status.is_complete %} pl-setup__track--complete{% endif %}" role="progressbar" aria-label="Setup progress"
          aria-valuenow="{{ status.done_count }}" aria-valuemin="0" aria-valuemax="5">
-      <div class="progress-bar{% if status.is_complete %} bg-success{% endif %}"
-           style="width: {% widthratio status.done_count 5 100 %}%"></div>
+      <div class="pl-track__fill" style="width: {% widthratio status.done_count 5 100 %}%"></div>
     </div>
-    <ul class="list-unstyled d-flex flex-wrap gap-3 mb-0 small">
-      {% url 'outcomes:setup' offering_id=offering.pk as setup_url %}
-      {% url 'outcomes:mapping' offering_id=offering.pk as mapping_url %}
-      <li>{% if status.has_los %}<span aria-hidden="true">✅</span><span class="visually-hidden">Done:</span>{% else %}<span aria-hidden="true">⬜</span><span class="visually-hidden">To do:</span>{% endif %}
-        <a href="{{ setup_url }}#los">Learning outcomes</a></li>
-      <li>{% if status.has_assessments %}<span aria-hidden="true">✅</span><span class="visually-hidden">Done:</span>{% else %}<span aria-hidden="true">⬜</span><span class="visually-hidden">To do:</span>{% endif %}
-        <a href="{{ setup_url }}#assessments">Assessments</a></li>
-      <li>{% if status.has_assessment_lo %}<span aria-hidden="true">✅</span><span class="visually-hidden">Done:</span>{% else %}<span aria-hidden="true">⬜</span><span class="visually-hidden">To do:</span>{% endif %}
-        {% if mapping_url %}<a href="{{ mapping_url }}#a-lo">Assessment → LO weights</a>{% else %}Assessment → LO weights{% endif %}</li>
-      <li>{% if status.has_lo_po %}<span aria-hidden="true">✅</span><span class="visually-hidden">Done:</span>{% else %}<span aria-hidden="true">⬜</span><span class="visually-hidden">To do:</span>{% endif %}
-        {% if mapping_url %}<a href="{{ mapping_url }}#lo-po">LO → PO weights</a>{% else %}LO → PO weights{% endif %}</li>
-      <li>{% if status.has_students %}<span aria-hidden="true">✅</span><span class="visually-hidden">Done:</span>{% else %}<span aria-hidden="true">⬜</span><span class="visually-hidden">To do:</span>{% endif %}
-        {% if can_manage_enrollment %}<a href="{% url 'catalog:enrollments' offering_id=offering.pk %}">Students enrolled</a>{% else %}Students enrolled{% if not status.has_students %} <span class="text-body-secondary">(the department adds them)</span>{% endif %}{% endif %}</li>
-    </ul>
   </div>
+  <ol class="pl-steps{% if not detailed %} pl-steps--row{% endif %}" role="list">
+
+    {# 1. Learning outcomes #}
+    <li class="pl-step{% if status.has_los %} pl-step--done{% else %} pl-step--next{% endif %}">
+      <span class="pl-step__num" aria-hidden="true">1</span>
+      <div class="pl-step__body">
+        <div class="pl-step__name"><span class="visually-hidden">{% if status.has_los %}Done:{% else %}To do:{% endif %}</span>
+          <a href="{{ setup_url }}#los">Learning outcomes</a></div>
+        {% if detailed %}<span class="pl-step__hint">What a student can do after the course</span>{% endif %}
+      </div>
+      <div class="pl-step__state">
+        {% if status.has_los %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span aria-hidden="true">Done</span>
+        {% else %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
+          {% if detailed %}<a class="btn btn-primary pl-step__go" href="{{ setup_url }}#los">Open<span class="visually-hidden"> learning outcomes</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+        {% endif %}
+      </div>
+    </li>
+
+    {# 2. Assessments #}
+    <li class="pl-step{% if status.has_assessments %} pl-step--done{% elif status.has_los %} pl-step--next{% endif %}">
+      <span class="pl-step__num" aria-hidden="true">2</span>
+      <div class="pl-step__body">
+        <div class="pl-step__name"><span class="visually-hidden">{% if status.has_assessments %}Done:{% else %}To do:{% endif %}</span>
+          <a href="{{ setup_url }}#assessments">Assessments</a></div>
+        {% if detailed %}<span class="pl-step__hint">Exams, projects and their weight in the course grade</span>{% endif %}
+      </div>
+      <div class="pl-step__state">
+        {% if status.has_assessments %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i>{{ status.assessment_count }} added
+        {% else %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
+          {% if detailed and status.has_los %}<a class="btn btn-primary pl-step__go" href="{{ setup_url }}#assessments">Open<span class="visually-hidden"> assessments</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+        {% endif %}
+      </div>
+    </li>
+
+    {# 3. Assessment → LO weights #}
+    <li class="pl-step{% if status.has_assessment_lo %} pl-step--done{% elif status.has_los and status.has_assessments %} pl-step--next{% endif %}">
+      <span class="pl-step__num" aria-hidden="true">3</span>
+      <div class="pl-step__body">
+        <div class="pl-step__name"><span class="visually-hidden">{% if status.has_assessment_lo %}Done:{% else %}To do:{% endif %}</span>
+          {% if mapping_url %}<a href="{{ mapping_url }}#a-lo">Assessment → LO weights</a>{% else %}Assessment → LO weights{% endif %}</div>
+        {% if detailed %}<span class="pl-step__hint">How much each assessment measures each outcome</span>{% endif %}
+      </div>
+      <div class="pl-step__state">
+        {% if status.has_assessment_lo %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span aria-hidden="true">Done</span>
+        {% else %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
+          {% if detailed and mapping_url and status.has_los and status.has_assessments %}<a class="btn btn-primary pl-step__go" href="{{ mapping_url }}#a-lo">Open<span class="visually-hidden"> assessment to LO weights</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+        {% endif %}
+      </div>
+    </li>
+
+    {# 4. LO → PO weights #}
+    <li class="pl-step{% if status.has_lo_po %} pl-step--done{% elif status.has_los and status.has_assessments and status.has_assessment_lo %} pl-step--next{% endif %}">
+      <span class="pl-step__num" aria-hidden="true">4</span>
+      <div class="pl-step__body">
+        <div class="pl-step__name"><span class="visually-hidden">{% if status.has_lo_po %}Done:{% else %}To do:{% endif %}</span>
+          {% if mapping_url %}<a href="{{ mapping_url }}#lo-po">LO → PO weights</a>{% else %}LO → PO weights{% endif %}</div>
+        {% if detailed %}<span class="pl-step__hint">How strongly each outcome feeds each program outcome</span>{% endif %}
+      </div>
+      <div class="pl-step__state">
+        {% if status.has_lo_po %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i><span aria-hidden="true">Done</span>
+        {% else %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
+          {% if detailed and mapping_url and status.has_los and status.has_assessments and status.has_assessment_lo %}<a class="btn btn-primary pl-step__go" href="{{ mapping_url }}#lo-po">Open<span class="visually-hidden"> LO to PO weights</span> <i class="bi bi-arrow-right" aria-hidden="true"></i></a>{% endif %}
+        {% endif %}
+      </div>
+    </li>
+
+    {# 5. Students enrolled (the department adds them; heads and admins can open the roster) #}
+    <li class="pl-step{% if status.has_students %} pl-step--done{% elif status.has_los and status.has_assessments and status.has_assessment_lo and status.has_lo_po %} pl-step--next{% endif %}">
+      <span class="pl-step__num" aria-hidden="true">5</span>
+      <div class="pl-step__body">
+        <div class="pl-step__name"><span class="visually-hidden">{% if status.has_students %}Done:{% else %}To do:{% endif %}</span>
+          {% if can_manage_enrollment %}<a href="{% url 'catalog:enrollments' offering_id=offering.pk %}">Students enrolled</a>{% else %}Students enrolled{% endif %}</div>
+        {% if detailed %}<span class="pl-step__hint">The students taking this section</span>{% endif %}
+      </div>
+      <div class="pl-step__state">
+        {% if status.has_students %}<i class="bi bi-check-circle-fill" aria-hidden="true"></i>{% if student_count %}{{ student_count }} enrolled{% else %}<span aria-hidden="true">Done</span>{% endif %}
+        {% elif can_manage_enrollment %}<i class="bi bi-circle" aria-hidden="true"></i><span aria-hidden="true">Not started</span>
+        {% else %}<i class="bi bi-hourglass-split" aria-hidden="true"></i><span>Waiting for the department</span>
+        {% endif %}
+      </div>
+    </li>
+  </ol>
 </section>

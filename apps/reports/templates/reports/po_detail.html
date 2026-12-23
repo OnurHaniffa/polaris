@@ -1,24 +1,51 @@
 {% extends "base.html" %}
-{% load polaris %}
+{% load static polaris %}
 
 {% block title %}PO {{ po.number }}: where the score comes from{% endblock %}
 
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/student.css' %}">{% endblock %}
+
+{% block breadcrumbs %}
+<nav aria-label="Breadcrumb">
+  <ol class="breadcrumb">
+    {% if user == student %}
+      <li class="breadcrumb-item"><a href="{% url 'student:profile' %}">My profile</a></li>
+    {% else %}
+      <li class="breadcrumb-item"><a href="{% url 'reports:department' %}">Department</a></li>
+      <li class="breadcrumb-item"><a href="{% url 'reports:department_student' student.id %}">{{ student.get_full_name }}</a></li>
+    {% endif %}
+    <li class="breadcrumb-item active" aria-current="page">PO {{ po.number }}</li>
+  </ol>
+</nav>
+{% endblock %}
+
 {% block content %}
-<a href="{% url 'student:profile' %}" class="d-inline-block mb-3">&larr; Back to my profile</a>
+<header class="pl-pagehead">
+  {% if user == student %}
+    <a href="{% url 'student:profile' %}" class="pl-backlink"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to my profile</a>
+  {% else %}
+    <a href="{% url 'reports:department_student' student.id %}" class="pl-backlink"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to {{ student.get_full_name }}</a>
+  {% endif %}
+  <h1 class="pl-pagehead__title">Where this number comes from</h1>
+</header>
+<section class="pl-panel pl-po-page">
 {% partialdef drawer inline %}
 <div class="pl-po-detail">
-  <h3 class="h5">PO {{ po.number }} · {{ po.short_name }}</h3>
-  <p class="small text-body-secondary">{{ po.description }}</p>
-  <p class="fs-4 mb-1">{% include "includes/score_badge.html" with value=score threshold=threshold only %}</p>
-  {% if score is not None %}
-    {% include "includes/coverage_bar.html" with coverage=coverage only %}
-  {% endif %}
+  <h3 class="pl-po-detail__head"><span class="pl-po">PO {{ po.number }}</span> {{ po.short_name }}</h3>
+  <p class="pl-po-detail__desc">{{ po.description }}</p>
+  <div class="pl-po-detail__score">
+    {% include "includes/score_badge.html" with value=score threshold=threshold only %}
+    {% if score is not None %}
+      {% include "includes/coverage_bar.html" with coverage=coverage only %}
+    {% endif %}
+  </div>
 
   {% if rows %}
-    <p class="small mt-3">
+    <p class="pl-po-detail__explain">
       Your PO {{ po.number }} score is the weighted average of these learning-outcome scores.
       Each weight (1–5) says how strongly that outcome supports PO {{ po.number }}.
     </p>
+    <div class="table-responsive">
     <table class="table table-sm align-middle pl-scores">
       <thead>
         <tr><th scope="col">Course · LO</th><th scope="col" class="text-end">LO score</th>
@@ -30,7 +57,7 @@
             <td>
               <span class="fw-semibold">{{ r.offering.course.code }}</span> LO {{ r.lo.number }}
               <span class="d-block small">{{ r.lo.description|truncatechars:90 }}</span>
-              <span class="d-block small">{{ r.offering.term.name }}</span>
+              <span class="d-block small text-body-secondary">{{ r.offering.term.name }}</span>
             </td>
             <td class="text-end">{% if r.lo_score is None %}no grades yet{% else %}{{ r.lo_score|score }}{% endif %}</td>
             <td class="text-end">{{ r.weight }}</td>
@@ -39,14 +66,16 @@
         {% endfor %}
       </tbody>
     </table>
-    <p class="small text-body-secondary">
+    </div>
+    <p class="pl-po-detail__note">
       Rows marked "no grades yet" are skipped, not counted as zero. They start counting
       when their assessments are published.
     </p>
   {% else %}
-    <p class="mt-3">No course you've taken links a learning outcome to PO {{ po.number }} yet,
+    <p class="mb-0">No course you've taken links a learning outcome to PO {{ po.number }} yet,
       so there is nothing to average. This is "no evidence", not a failing score.</p>
   {% endif %}
 </div>
 {% endpartialdef %}
+</section>
 {% endblock %}

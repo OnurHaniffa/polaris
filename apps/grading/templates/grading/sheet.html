@@ -1,25 +1,29 @@
 {% extends "base.html" %}
-{% load polaris %}
+{% load polaris static %}
 
 {% block title %}Grades · {{ offering.course.code }}{% endblock %}
 
+{% block head %}<link rel="stylesheet" href="{% static 'css/pages/grades.css' %}">{% endblock %}
+
 {% partialdef col_status %}
-<span id="col-status-{{ column.assessment.id }}" class="d-block small"
+<span id="col-status-{{ column.assessment.id }}" class="pl-sheet-status"
       {% if oob %}hx-swap-oob="true"{% endif %}>
-  {% if column.is_published %}
-    <span class="badge text-bg-success">Published</span>
-  {% else %}
-    <span class="badge text-bg-secondary">Draft</span>
-  {% endif %}
-  {% if column.unpublished %}
-    <span class="badge text-bg-warning" title="Changes students can't see yet">
-      {{ column.unpublished }} unpublished
-    </span>
-  {% endif %}
+  <span class="pl-sheet-status__chips">
+    {% if column.is_published %}
+      <span class="pl-chip pl-chip--ok"><i class="bi bi-eye" aria-hidden="true"></i>Published</span>
+    {% else %}
+      <span class="pl-chip pl-chip--muted"><i class="bi bi-eye-slash" aria-hidden="true"></i>Draft</span>
+    {% endif %}
+    {% if column.unpublished %}
+      <span class="pl-chip pl-chip--warn" title="Changes students can't see yet">
+        <span class="pl-sheet-dot" aria-hidden="true"></span>{{ column.unpublished }} unpublished
+      </span>
+    {% endif %}
+  </span>
   {% if perms_for.can_publish %}
-    <span class="d-block mt-1">
+    <span class="pl-sheet-status__actions">
       {% if column.unpublished %}
-        <button type="button" class="btn btn-sm btn-primary"
+        <button type="button" class="btn btn-sm btn-primary pl-sheet-publish"
                 aria-label="Publish {{ column.assessment.name }}"
                 data-bs-toggle="modal" data-bs-target="#sheet-modal"
                 hx-get="{% url 'grading:publish' offering_id=offering.id assessment_id=column.assessment.id %}"
@@ -28,7 +32,7 @@
         </button>
       {% endif %}
       {% if column.is_published %}
-        <button type="button" class="btn btn-sm btn-link text-danger p-0 ms-1"
+        <button type="button" class="btn btn-sm btn-link pl-sheet-unpublish"
                 data-bs-toggle="modal" data-bs-target="#sheet-modal"
                 hx-get="{% url 'grading:unpublish' offering_id=offering.id assessment_id=column.assessment.id %}"
                 hx-target="#sheet-modal-content">Unpublish</button>
@@ -39,9 +43,9 @@
 {% endpartialdef %}
 
 {% partialdef col_head %}
-<th scope="col" class="text-end align-bottom">
-  <div class="fw-semibold">{{ column.assessment.name }}</div>
-  <div class="text-body-secondary small">max {{ column.assessment.max_score|weight }}</div>
+<th scope="col" class="pl-sheet-col">
+  <span class="pl-sheet-col__name">{{ column.assessment.name }}</span>
+  <span class="pl-sheet-col__meta">max {{ column.assessment.max_score|weight }}</span>
   {% partial col_status %}
 </th>
 {% endpartialdef %}
@@ -69,23 +73,10 @@
 </td>
 {% endpartialdef %}
 {% block content %}
-<div class="modal fade" id="sheet-modal" tabindex="-1" aria-labelledby="sheet-modal-title" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content" id="sheet-modal-content">
-      <div class="modal-body text-body-secondary">Loading…</div>
-    </div>
-  </div>
-</div>
 {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
-<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
-  <p class="text-body-secondary mb-0">{{ sheet.rows|length }} student{{ sheet.rows|length|pluralize }}</p>
-  {% if perms_for.can_edit and sheet.columns and sheet.rows %}
-    <a class="btn btn-outline-primary btn-sm" href="{% url 'grading:upload' offering_id=offering.pk %}">Upload grades (CSV / Excel)</a>
-  {% endif %}
-</div>
 
 {% if perms_for.is_closed %}
-  <div class="alert alert-secondary">This term is closed. Grades are read-only.</div>
+  <div class="alert alert-secondary pl-sheet-closed"><i class="bi bi-lock" aria-hidden="true"></i>This term is closed. Grades are read-only.</div>
 {% endif %}
 
 {% if not sheet.columns %}
@@ -94,31 +85,58 @@
 {% elif not sheet.rows %}
   {% include "includes/empty_state.html" with title="No students enrolled" message="The department head adds students to this course. Ask them, or check back later." only %}
 {% else %}
-  <p class="text-body-secondary small mb-2">
-    Type a score and press <kbd>Enter</kbd>. Use <kbd>EX</kbd> for excused. Arrow keys move between cells.
-    Saved values are <strong>drafts</strong>: students see them only after you publish the column.
-    Right-click a cell (or press Shift+F10) to see its history.
-  </p>
-  <div class="grade-sheet-wrap border rounded">
-    <table class="table table-sm align-middle mb-0 grade-sheet">
-      <thead>
-        <tr>
-          <th scope="col">Student</th>
-          {% for column in sheet.columns %}{% partial col_head %}{% endfor %}
-        </tr>
-      </thead>
-      <tbody>
-        {% for row in sheet.rows %}
+  {# The spreadsheet: a toolbar (counts, legend, upload), the keyboard help, then the grid in its own scroll box #}
+  <section class="pl-panel pl-sheet" aria-labelledby="pl-sheet-title">
+    <div class="pl-sheet-toolbar">
+      <div class="pl-sheet-toolbar__lead">
+        <h2 class="pl-panel__title" id="pl-sheet-title">Grade sheet</h2>
+        <span class="pl-chip"><i class="bi bi-people" aria-hidden="true"></i>{{ sheet.rows|length }} student{{ sheet.rows|length|pluralize }}</span>
+        <span class="pl-chip pl-sheet-toolbar__cols"><i class="bi bi-list-check" aria-hidden="true"></i>{{ sheet.columns|length }} assessment{{ sheet.columns|length|pluralize }}</span>
+      </div>
+      <div class="pl-sheet-toolbar__end">
+        <ul class="pl-sheet-legend" aria-label="Legend">
+          <li><span class="pl-sheet-dot" aria-hidden="true"></span>Unpublished change</li>
+          <li><span class="pl-sheet-legend__ex" aria-hidden="true">EX</span>Excused</li>
+        </ul>
+        {% if perms_for.can_edit %}
+          <a class="btn btn-outline-primary btn-sm pl-sheet-upload" href="{% url 'grading:upload' offering_id=offering.pk %}"><i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>Upload Excel</a>
+        {% endif %}
+      </div>
+    </div>
+    <p class="pl-sheet-help">
+      Type a score and press <kbd>Enter</kbd>. Use <kbd>EX</kbd> for excused. Arrow keys move between cells.
+      Saved values are <strong>drafts</strong>: students see them only after you publish the column.
+      Right-click a cell (or press Shift+F10) to see its history.
+    </p>
+    <div class="grade-sheet-wrap">
+      <table class="table table-sm align-middle mb-0 grade-sheet">
+        <thead>
           <tr>
-            <th scope="row" class="text-nowrap">
-              <span class="font-monospace small text-body-secondary">{{ row.enrollment.student.student_number }}</span>
-              {{ row.enrollment.student.last_name }}, {{ row.enrollment.student.first_name }}
-            </th>
-            {% for cell in row.cells %}{% partial cell %}{% endfor %}
+            <th scope="col" class="pl-sheet-corner">Student</th>
+            {% for column in sheet.columns %}{% partial col_head %}{% endfor %}
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
+        </thead>
+        <tbody>
+          {% for row in sheet.rows %}
+            <tr>
+              <th scope="row" class="pl-sheet-student">
+                <span class="pl-sheet-student__id">{{ row.enrollment.student.student_number }}</span>
+                {{ row.enrollment.student.last_name }}, {{ row.enrollment.student.first_name }}
+              </th>
+              {% for cell in row.cells %}{% partial cell %}{% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
 {% endif %}
+
+<div class="modal fade" id="sheet-modal" tabindex="-1" aria-labelledby="sheet-modal-title" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" id="sheet-modal-content">
+      <div class="modal-body text-body-secondary">Loading…</div>
+    </div>
+  </div>
+</div>
 {% endblock %}
