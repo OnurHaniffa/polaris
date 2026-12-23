@@ -23,7 +23,7 @@
 
   {% include "includes/navbar.html" %}
 
-  <main id="main" class="container-xxl py-4">
+  <main id="main" class="container-xxl py-4{% if assistant_enabled %} pl-has-launcher{% endif %}">
     {% block breadcrumbs %}{% endblock %}
     {% block content %}{% endblock %}
   </main>
