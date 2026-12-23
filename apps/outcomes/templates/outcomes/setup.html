@@ -3,8 +3,7 @@
 {% block title %}Setup · {{ offering.course.code }}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/pages/course.css' %}">{% endblock %}{# the setup stepper #}
 {% block content %}
-<div>
-  {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+{% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
   {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=can_manage_enrollment only %}
 
   <div class="row g-4">
@@ -132,5 +131,4 @@
       </section>
     </div>
   </div>
-</div>
 {% endblock %}
