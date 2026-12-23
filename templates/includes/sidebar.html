@@ -1,0 +1,56 @@
+{# The app's left sidebar: brand, role switcher, navigation (apps.core.navigation), user and theme. #}
+<div class="pl-sidebar__inner">
+  <div class="d-flex align-items-center justify-content-between">
+    <a class="pl-brand" href="{% url 'home' %}">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5l2.4 7.6 7.6 2.9-7.6 2.9L12 22.5l-2.4-7.6L2 12l7.6-2.9L12 1.5Z"/></svg>POlaris
+    </a>
+    <button type="button" class="pl-iconbtn d-lg-none" data-bs-dismiss="offcanvas" data-bs-target="#pl-sidebar" aria-label="Close navigation">
+      <i class="bi bi-x-lg" aria-hidden="true"></i>
+    </button>
+  </div>
+
+  {% if available_roles|length > 1 %}
+    <div class="dropdown">
+      <button type="button" class="pl-role" data-bs-toggle="dropdown" aria-expanded="false">
+        <span><small>View as</small><b>{{ active_role_label }}</b></span>
+        <i class="bi bi-chevron-expand" aria-hidden="true"></i>
+      </button>
+      <ul class="dropdown-menu w-100">
+        {% for value, label in available_roles %}
+          <li>
+            <form method="post" action="{% url 'accounts:switch_role' %}">
+              {% csrf_token %}
+              <button class="dropdown-item{% if value == active_role %} active{% endif %}" name="role" value="{{ value }}"
+                      {% if value == active_role %}aria-current="true"{% endif %}>{{ label }}</button>
+            </form>
+          </li>
+        {% endfor %}
+      </ul>
+    </div>
+  {% elif active_role_label %}
+    <div class="pl-role"><span><small>Signed in as</small><b>{{ active_role_label }}</b></span></div>
+  {% endif %}
+
+  <nav aria-label="Main">
+    <ul class="pl-nav">
+      {% for item in nav_items %}
+        <li><a href="{{ item.url }}"{% if item.active %} class="active" aria-current="page"{% endif %}>
+          <i class="bi bi-{{ item.icon }}" aria-hidden="true"></i>{{ item.label }}</a></li>
+      {% endfor %}
+    </ul>
+  </nav>
+
+  <div class="pl-user">
+    <span class="pl-avatar" aria-hidden="true">{{ user.first_name|slice:":1"|upper }}{{ user.last_name|slice:":1"|upper }}</span>
+    <div class="flex-grow-1 min-w-0">
+      <div class="pl-user__name text-truncate">{{ user.get_full_name|default:user.email }}</div>
+      <form method="post" action="{% url 'accounts:logout' %}">
+        {% csrf_token %}
+        <button class="btn btn-link p-0 pl-user__meta text-decoration-none">Log out</button>
+      </form>
+    </div>
+    <button type="button" class="pl-iconbtn" data-pl-theme-toggle aria-label="Switch between light and dark mode">
+      <i class="bi bi-moon-stars" aria-hidden="true"></i>
+    </button>
+  </div>
+</div>
