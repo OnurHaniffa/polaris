@@ -64,3 +64,43 @@ class TranscriptIssue(models.Model):
     @property
     def display_code(self) -> str:
         return f"{self.code[:4]}-{self.code[4:8]}-{self.code[8:]}"
+
+
+class CompletionDeadline(models.Model):
+    """The head's deadline for a term (T2.2). One per term."""
+
+    term = models.OneToOneField("catalog.Term", on_delete=models.CASCADE, related_name="completion_deadline")
+    due_on = models.DateField()
+    require_all_published = models.BooleanField(default=False)
+    set_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.term}: {self.due_on}"
+
+
+class ReminderPreference(models.Model):
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reminder_preference")
+    enabled = models.BooleanField(default=True)
+    changed_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.user}: {'on' if self.enabled else 'off'}"
+
+
+class ReminderLog(models.Model):
+    instructor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
+    term = models.ForeignKey("catalog.Term", on_delete=models.CASCADE, related_name="+")
+    sent_on = models.DateField()
+    items = models.JSONField()  # [{"offering": id, "course": "CSE 311 (1)", "missing": [...]}]
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            # One email per instructor per term per day, even if beat fires twice.
+            models.UniqueConstraint(fields=["instructor", "term", "sent_on"], name="one_reminder_per_day"),
+        ]
+
+    def __str__(self):
+        return f"{self.instructor} · {self.sent_on}"

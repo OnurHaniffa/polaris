@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<body style="font-family: Arial, sans-serif; font-size: 14px; color: #111;">
+  <p>Hello {{ instructor.first_name }},</p>
+  <p>The department's deadline for <strong>{{ term.name }}</strong> was {{ deadline|date:"j F Y" }}. These courses are still incomplete in POlaris:</p>
+  {% for item in items %}
+    <p style="margin-bottom: 4px;"><a href="{{ item.url }}"><strong>{{ item.course }}</strong></a></p>
+    <ul style="margin-top: 0;">{% for m in item.missing %}<li>{{ m }}</li>{% endfor %}</ul>
+  {% endfor %}
+  <p style="color: #555; font-size: 12px;">You get this email once a day until everything above is done.
+    <a href="{{ unsubscribe_url }}">Stop these reminders</a>.</p>
+</body>
+</html>

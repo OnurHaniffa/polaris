@@ -1,27 +1,31 @@
 from pathlib import Path
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core import signing
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.cache import never_cache
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.accounts.decorators import require_offering_access, require_role
 from apps.accounts.models import User
 from apps.accounts.permissions import can_view_student, head_program_or_404
 from apps.catalog.models import ProgramOutcome, Term
 from apps.catalog.selectors import default_report_term
+from apps.core import audit
 from apps.core.navigation import offering_tabs
 from apps.scoring.aggregates import attainment_students as attainment_students_for
 
 from . import selectors
 from .filters import DashboardFilterForm
-from .forms import AttainmentOptionsForm, DepartmentFilterForm, HistoryFilterForm
+from .forms import AttainmentOptionsForm, CompletionDeadlineForm, DepartmentFilterForm, HistoryFilterForm
 from .history import describe_events
-from .models import ExportJob, TranscriptIssue
+from .models import CompletionDeadline, ExportJob, ReminderLog, ReminderPreference, TranscriptIssue
 from .selectors import filter_history, history_events
 from .services import request_export
+from .tasks import UNSUBSCRIBE_SALT
 
 
 def _student_for_head(request, user_id) -> User:
@@ -197,3 +201,46 @@ def verify_transcript(request, code):
     """Public on purpose: the student shares the code so a third party can check the PDF."""
     issue = get_object_or_404(TranscriptIssue, code=code.replace("-", "").upper())
     return render(request, "reports/verify.html", {"issue": issue, "p": issue.payload})
+
+
+@login_required
+@require_role("head")
+@require_http_methods(["GET", "POST"])
+def term_deadline(request, term_id):
+    term = get_object_or_404(Term, pk=term_id)
+    instance = CompletionDeadline.objects.filter(term=term).first()
+    form = CompletionDeadlineForm(request.POST or None, instance=instance)
+    if request.method == "POST" and form.is_valid():
+        deadline = form.save(commit=False)
+        deadline.term, deadline.set_by = term, request.user
+        deadline.save()
+        audit.record(
+            request.user,
+            "term.deadline",
+            deadline,
+            after={"due_on": deadline.due_on.isoformat(), "require_all_published": deadline.require_all_published},
+        )
+        messages.success(request, f"Deadline for {term.name} set to {deadline.due_on:%d %b %Y}.")
+        return redirect("reports:department")
+    logs = ReminderLog.objects.filter(term=term).select_related("instructor")
+    # Terms are shared by all programs; a head only sees reminders to their own program's instructors.
+    if not request.user.is_superuser:
+        program = head_program_or_404(request.user)
+        logs = logs.filter(instructor__teaching__course__program=program).distinct()
+    return render(request, "reports/term_deadline.html", {"term": term, "form": form, "logs": logs[:50]})
+
+
+@require_http_methods(["GET", "POST"])
+def reminders_unsubscribe(request, token):
+    """No login: the link comes from an email. GET only shows a button, because mail scanners
+    follow links; the setting changes on POST."""
+    try:
+        user_id = signing.loads(token, salt=UNSUBSCRIBE_SALT, max_age=60 * 60 * 24 * 90)
+    except signing.BadSignature:
+        return render(request, "reports/unsubscribe.html", {"invalid": True}, status=400)
+    user = get_object_or_404(User, pk=user_id)
+    pref = ReminderPreference.objects.filter(user=user).first() or ReminderPreference(user=user)
+    if request.method == "POST":
+        pref.enabled = request.POST.get("enabled") == "1"
+        pref.save()
+    return render(request, "reports/unsubscribe.html", {"pref": pref})

@@ -101,6 +101,10 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True  # the worker waits for Redis i
 CELERY_TIMEZONE = "Europe/Istanbul"
 CELERY_TIMEZONE = "Europe/Istanbul"
 CELERY_BEAT_SCHEDULE = {
+    "completion-reminders": {
+        "task": "apps.reports.tasks.send_completion_reminders",
+        "schedule": crontab(hour=8, minute=0),  # Istanbul time (CELERY_TIMEZONE)
+    },
     "delete-old-exports": {
         "task": "apps.reports.tasks.purge_old_exports",
         "schedule": crontab(hour=3, minute=15),  # after the 03:00 database backup

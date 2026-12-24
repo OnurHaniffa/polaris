@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Deadline · {{ term.name }}{% endblock %}
+{% block content %}
+<header class="pl-pagehead">
+  <h1 class="pl-pagehead__title">Completion deadline for {{ term.name }}</h1>
+</header>
+<section class="pl-panel mb-3">
+  <div class="pl-panel__body">
+    <form method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="mb-3">
+        <label class="form-label" for="{{ form.due_on.id_for_label }}">{{ form.due_on.label }}</label>
+        {{ form.due_on }}{{ form.due_on.errors }}
+      </div>
+      <div class="form-check mb-3">
+        {{ form.require_all_published }}
+        <label class="form-check-label" for="{{ form.require_all_published.id_for_label }}">{{ form.require_all_published.label }}</label>
+      </div>
+      <p class="small text-body-secondary">From the day after the deadline, instructors with incomplete courses get one email each morning at 08:00.</p>
+      <button class="btn btn-primary" type="submit">Save deadline</button>
+    </form>
+  </div>
+</section>
+<section class="pl-panel">
+  <div class="pl-panel__head"><h2 class="pl-panel__title">Reminders sent</h2></div>
+  {% if logs %}
+    <div class="table-responsive">
+      <table class="table table-sm mb-0">
+        <thead><tr><th scope="col">Date</th><th scope="col">Instructor</th><th scope="col">Courses</th></tr></thead>
+        <tbody>
+          {% for log in logs %}
+            <tr>
+              <td>{{ log.sent_on|date:"j M" }}</td>
+              <td>{{ log.instructor.get_full_name }}</td>
+              <td>{% for i in log.items %}{{ i.course }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <div class="pl-panel__body">
+      {% include "includes/empty_state.html" with title="Nothing sent yet" message="No reminders sent yet." only %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

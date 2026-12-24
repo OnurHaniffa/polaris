@@ -57,6 +57,7 @@ from apps.accounts.tests.permission_world import (
 )
 from apps.outcomes.models import Assessment, LearningOutcome
 from apps.reports.models import TranscriptIssue
+from apps.reports.tasks import unsubscribe_token
 
 # Not ours: Django's admin has its own staff-only login (tested separately below), and
 # the debug toolbar only exists in DEBUG.
@@ -136,6 +137,10 @@ def _transcript_code(world):
         defaults={"payload": {"rows": []}},
     )
     return {"code": issue.code}
+
+
+def _unsubscribe(world):
+    return {"token": unsubscribe_token(world.users["instructor"])}
 
 
 def _cse_set(world):
@@ -424,6 +429,9 @@ ROWS: list[Row] = [
     Row("reports:department_export", "POST", DEPARTMENT_EXPORT, lambda world: {"fmt": "pdf"}),
     Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
     Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
+    # S8-03: reminders
+    Row("reports:term_deadline", "GET", DEPARTMENT, _term),
+    Row("reports:reminders_unsubscribe", "GET", PUBLIC, _unsubscribe),
     # S7-05: audit history
     *offering_rows("reports:history", "GET", offering_kwargs, READ_OFFERING, READ_OFFERING),
     Row("reports:department_history", "GET", DEPARTMENT),
