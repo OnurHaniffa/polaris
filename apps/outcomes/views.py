@@ -35,7 +35,6 @@ from .selectors import (
     lo_deletion_impact,
     mapping_grid,
     setup_context,
-    snapshot_mapping,
 )
 
 
@@ -258,7 +257,7 @@ def _mapping_page(request, offering, perms_for, *, failed=None, status=200):
             "tabs": offering_tabs(offering, "outcomes:mapping"),
             "mapping": mapping,
             "stale_label": GRID_LABEL.get(stale_kind, ""),
-            "issues": run_lint(snapshot_mapping(offering)),
+            "issues": run_lint(mapping.snapshot()),
         },
         status=status,
     )

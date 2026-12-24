@@ -539,3 +539,11 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-export { display: flex; align-items: center; gap: 14px; padding: 18px; max-width: 44rem; }
 .pl-export__icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none;
   background: var(--pl-action-soft); color: var(--pl-action); font-size: 1.3rem; }
+/* S7-07: visible focus everywhere (Bootstrap's is faint on table inputs) */
+:focus-visible { outline: 3px solid var(--pl-accent); outline-offset: 2px; }
+.table input:focus-visible { outline-offset: -2px; }
+
+/* respect "reduce motion": no chart animations, no smooth scrolling */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

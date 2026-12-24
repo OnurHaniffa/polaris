@@ -127,9 +127,31 @@ class MappingGrid:
     lo_po: dict  # (lo_id, po_id) -> int weight (every LO→PO row, active set or not)
     a_lo_grid: WeightGrid
     lo_po_grid: WeightGrid
+    lo_po_rows: list  # LOPOWeight rows with program_outcome loaded
 
     def grid(self, kind: str) -> WeightGrid:
         return self.a_lo_grid if kind == A_LO else self.lo_po_grid
+
+    def snapshot(self) -> MappingSnapshot:
+        """Same data as snapshot_mapping(), built from rows already loaded (no queries)."""
+        lo_numbers = {lo.pk: lo.number for lo in self.los}
+        rows = sorted(self.lo_po_rows, key=lambda w: (lo_numbers[w.learning_outcome_id], w.program_outcome.number))
+        return MappingSnapshot(
+            assessments=tuple(AssessmentInfo(a.pk, a.name, a.course_weight) for a in self.assessments),
+            los=tuple(LOInfo(lo.pk, lo.number) for lo in self.los),
+            assessment_lo=frozenset(self.a_lo),
+            lo_po=tuple(
+                LOPOLink(
+                    w.learning_outcome_id,
+                    lo_numbers[w.learning_outcome_id],
+                    w.program_outcome_id,
+                    w.program_outcome.number,
+                    w.weight,
+                    w.source,
+                )
+                for w in rows
+            ),
+        )
 
 
 def mapping_grid(offering, *, validate_url: str = "") -> MappingGrid:
@@ -140,7 +162,7 @@ def mapping_grid(offering, *, validate_url: str = "") -> MappingGrid:
     except ProgramOutcomeSet.DoesNotExist:
         pos = []
     a_lo_rows = list(AssessmentLOWeight.objects.filter(assessment__offering=offering))
-    lo_po_rows = list(LOPOWeight.objects.filter(learning_outcome__offering=offering))
+    lo_po_rows = list(LOPOWeight.objects.filter(learning_outcome__offering=offering).select_related("program_outcome"))
     a_lo = {(w.assessment_id, w.learning_outcome_id): w.weight for w in a_lo_rows}
     lo_po = {(w.learning_outcome_id, w.program_outcome_id): w.weight for w in lo_po_rows}
     lo_po_meta = {(w.learning_outcome_id, w.program_outcome_id): w for w in lo_po_rows}
@@ -211,6 +233,7 @@ def mapping_grid(offering, *, validate_url: str = "") -> MappingGrid:
         lo_po=lo_po,
         a_lo_grid=a_lo_grid,
         lo_po_grid=lo_po_grid,
+        lo_po_rows=lo_po_rows,
     )
 
 

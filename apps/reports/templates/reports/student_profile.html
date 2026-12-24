@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static polaris %}
+{% block chart_js %}<script src="{% static 'vendor/chart.umd.min.js' %}" defer></script>{% endblock %}
 
 {% block title %}{% if is_self %}My PO profile{% else %}{{ student.get_full_name }}: PO profile{% endif %}{% endblock %}
 
