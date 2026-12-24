@@ -111,31 +111,3 @@ def test_history_does_not_grow_with_event_count(client, class_of_40, django_asse
     _add_grade_events(s, grades[5:30])
     with django_assert_num_queries(len(before.captured_queries)):
         assert client.get(url).status_code == 200
-
-
-def _add_grade_events(s, grades):
-    for grade in grades:
-        AuditEvent.objects.create(
-            actor=s.teacher,
-            action="grade.update",
-            entity_type="grade",
-            entity_id=grade.pk,
-            offering=s.offering,
-            before={"score": "50"},
-            after={"score": "60"},
-        )
-
-
-def test_history_does_not_grow_with_event_count(client, class_of_40, django_assert_num_queries):
-    s = class_of_40
-    grades = list(Grade.objects.filter(assessment=s.midterm))
-    _add_grade_events(s, grades[:5])
-    client.force_login(s.teacher)
-    url = reverse("reports:history", args=[s.offering.pk])
-    assert client.get(url).status_code == 200  # warm up
-
-    with CaptureQueriesContext(connection) as before:
-        assert client.get(url).status_code == 200
-    _add_grade_events(s, grades[5:30])
-    with django_assert_num_queries(len(before.captured_queries)):
-        assert client.get(url).status_code == 200

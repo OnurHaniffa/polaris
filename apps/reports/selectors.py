@@ -491,15 +491,6 @@ def filter_history(qs, *, kind=None, actor=None):
     return qs
 
 
-def filter_history(qs, *, kind=None, actor=None):
-    """Narrow an already permission-scoped history queryset. Runs no queries itself."""
-    if kind:
-        qs = qs.filter(kind_filter(kind))
-    if actor:
-        qs = qs.filter(actor_id=actor)
-    return qs
-
-
 def grade_history(user, assessment, enrollment):
     """One grade cell's story, oldest first: its own events plus publishes of its assessment."""
     if not can_view_offering(user, assessment.offering):
