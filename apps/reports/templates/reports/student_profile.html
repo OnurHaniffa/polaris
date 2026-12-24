@@ -43,6 +43,12 @@
   {% if is_self and has_any_score and summary %}
     <p class="pl-pagehead__lead pl-student-lead">{{ summary|join:" " }}</p>
   {% endif %}
+  {% if is_self and program and po_set %}
+    <div>
+      <a class="btn btn-outline-primary" href="{% url 'student:transcript' %}">Download transcript (PDF)</a>
+      <p class="small text-body-secondary mt-1 mb-0">Anyone who has the PDF can verify it online and see the same scores.</p>
+    </div>
+  {% endif %}
 </header>
 
 {% if not program %}

@@ -56,6 +56,7 @@ from apps.accounts.tests.permission_world import (
     build_world,
 )
 from apps.outcomes.models import Assessment, LearningOutcome
+from apps.reports.models import TranscriptIssue
 
 # Not ours: Django's admin has its own staff-only login (tested separately below), and
 # the debug toolbar only exists in DEBUG.
@@ -127,6 +128,14 @@ STUDENT_PROFILE = {
 def _status(table: dict, allowed: int) -> dict:
     """Same people as `table`, but the allowed ones get `allowed` (e.g. 302 after a POST)."""
     return {p: (allowed if code == 200 else code) for p, code in table.items()}
+
+
+def _transcript_code(world):
+    issue, _ = TranscriptIssue.objects.get_or_create(
+        student=world.users["student"],
+        defaults={"payload": {"rows": []}},
+    )
+    return {"code": issue.code}
 
 
 def _cse_set(world):
@@ -384,7 +393,9 @@ ROWS: list[Row] = [
     Row("student:profile", "GET", STUDENT_PROFILE),
     Row("student:po_detail", "GET", STUDENT_PAGE, _cse_po),
     Row("student:course", "GET", STUDENT_PAGE, offering_kwargs("open_offering"), "open"),
-    Row("student:transcript", "GET", NOWHERE),
+    # other_student's program has no PO set and admin is no student → 404.
+    Row("student:transcript", "GET", STUDENT_PAGE),
+    Row("reports:verify_transcript", "GET", PUBLIC, _transcript_code),
     # S3-02 / S3-03: department + results
     Row(
         "reports:department_student",
@@ -423,7 +434,9 @@ ROWS: list[Row] = [
 
 
 @pytest.fixture
-def world(db) -> World:
+def world(db, monkeypatch) -> World:
+    # The matrix checks access, not PDF rendering (which needs Pango).
+    monkeypatch.setattr("apps.reports.exports.html_to_pdf", lambda html: b"%PDF-fake")
     return build_world()
 
 
