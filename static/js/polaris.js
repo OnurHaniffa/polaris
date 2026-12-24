@@ -1,5 +1,8 @@
 // POlaris front-end glue. No framework: Bootstrap + HTMX do the work.
 // Later stories add grid keyboard navigation (S2-06) and chart helpers (S3-02).
+if (window.Chart && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  Chart.defaults.animation = false;
+}
 (function () {
   "use strict";
 
