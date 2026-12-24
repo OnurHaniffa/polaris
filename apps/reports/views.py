@@ -19,9 +19,8 @@ from .filters import DashboardFilterForm
 from .forms import AttainmentOptionsForm, DepartmentFilterForm, HistoryFilterForm
 from .history import describe_events
 from .models import ExportJob
-from .selectors import history_events
-from .services import request_export
 from .selectors import filter_history, history_events
+from .services import request_export
 
 
 def _student_for_head(request, user_id) -> User:

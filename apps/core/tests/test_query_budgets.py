@@ -10,6 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.core.models import AuditEvent
 from apps.core.tests.factories import (
     EnrollmentFactory,
     GradeFactory,
@@ -17,7 +18,6 @@ from apps.core.tests.factories import (
     UserFactory,
 )
 from apps.core.tests.scenarios import elif_scenario
-from apps.core.models import AuditEvent
 from apps.grading.models import Grade
 
 pytestmark = pytest.mark.django_db
