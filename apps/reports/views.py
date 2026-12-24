@@ -21,6 +21,7 @@ from .history import describe_events
 from .models import ExportJob
 from .selectors import history_events
 from .services import request_export
+from .selectors import filter_history, history_events
 
 
 def _student_for_head(request, user_id) -> User:
@@ -162,7 +163,7 @@ HISTORY_PAGE_SIZE = 50
 def _history_response(request, context, scope_kwargs):
     base = history_events(request.user, **scope_kwargs)
     form = HistoryFilterForm(request.GET or None, events=base)
-    events = history_events(request.user, **scope_kwargs, **form.values())
+    events = filter_history(base, **form.values())
     page = Paginator(events, HISTORY_PAGE_SIZE).get_page(request.GET.get("page"))
     context |= {"form": form, "page": page, "rows": describe_events(page.object_list)}
     template = "reports/history.html#timeline" if request.htmx else "reports/history.html"
