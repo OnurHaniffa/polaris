@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from decimal import Decimal
 
+from django.db.models import Count
+
 from apps.catalog.models import ProgramOutcomeSet
-from apps.catalog.selectors import active_po_set
+from apps.catalog.selectors import active_po_set, offerings_for_user
 
 from .lint import (
     AssessmentInfo,
@@ -296,3 +298,18 @@ def lint_counts(offering_ids) -> dict[int, LintCounts]:
         offering_id: count_issues(run_lint(snap), empty=not snap.los)
         for offering_id, snap in snapshot_mappings(offering_ids).items()
     }
+
+
+def clone_candidates(user, offering):
+    """Other offerings of the same course, visible to `user`, that have a setup worth copying."""
+    return (
+        offerings_for_user(user)
+        .filter(course=offering.course)
+        .exclude(pk=offering.pk)
+        .annotate(
+            lo_count=Count("learning_outcomes", distinct=True),
+            assessment_count=Count("assessments", distinct=True),
+        )
+        .filter(lo_count__gt=0)
+        .order_by("-term__starts_on", "section")
+    )

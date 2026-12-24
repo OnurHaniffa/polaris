@@ -32,6 +32,7 @@ from .matrix import (
 from .models import Assessment, LearningOutcome
 from .selectors import (
     assessment_deletion_impact,
+    clone_candidates,
     lo_deletion_impact,
     mapping_grid,
     setup_context,
@@ -59,6 +60,9 @@ def _page(request, template, offering, perms_for, current_tab, **extra):
 @require_offering_access()
 def setup(request, offering, perms_for):
     can_manage_enrollment = request.user.is_superuser or is_head(request.user, offering.course.program)
+    context = setup_context(offering)
+    is_empty = not context["lo_rows"] and not context["assessments"]
+    candidates = clone_candidates(request.user, offering)[:5] if is_empty and perms_for.can_edit else []
     return _page(
         request,
         "outcomes/setup.html",
@@ -67,8 +71,38 @@ def setup(request, offering, perms_for):
         "outcomes:setup",
         status=setup_status(offering),
         can_manage_enrollment=can_manage_enrollment,
-        **setup_context(offering),
+        clone_candidates=candidates,
+        **context,
     )
+
+
+# ---------- clone ----------
+
+
+@login_required
+@require_POST
+@require_offering_access(edit=True)
+def clone_setup_view(request, offering, perms_for):
+    source_id = request.POST.get("source_id", "")
+    # Re-checked against the candidates: a crafted POST can't copy a course the user can't see.
+    source = get_object_or_404(clone_candidates(request.user, offering), pk=int(source_id) if source_id.isdecimal() else 0)
+    try:
+        result = services.clone_setup(request.user, offering, source)
+    except ValidationError as exc:
+        messages.error(request, " ".join(exc.messages))
+        return redirect("outcomes:setup", offering_id=offering.pk)
+
+    message = (
+        f"Copied {result.los} learning outcomes, {result.assessments} assessments and the weights "
+        f"from {source.term.name}. Due dates were not copied."
+    )
+    if result.dropped_lo_po_weights:
+        message += (
+            f" {result.dropped_lo_po_weights} PO links were skipped because they point at an older "
+            "PO set. Review the Mapping tab."
+        )
+    messages.success(request, message)
+    return redirect("outcomes:mapping", offering_id=offering.pk)
 
 
 # ---------- learning outcomes ----------
