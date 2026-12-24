@@ -6,6 +6,7 @@ from . import views
 app_name = "reports"
 
 urlpatterns = [
+    path("verify/<str:code>/", views.verify_transcript, name="verify_transcript"),
     path("department/students/<int:user_id>/", views.department_student, name="department_student"),
     path(
         "department/students/<int:user_id>/po/<int:po_id>/",

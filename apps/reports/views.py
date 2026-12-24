@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.decorators import require_offering_access, require_role
@@ -18,7 +19,7 @@ from . import selectors
 from .filters import DashboardFilterForm
 from .forms import AttainmentOptionsForm, DepartmentFilterForm, HistoryFilterForm
 from .history import describe_events
-from .models import ExportJob
+from .models import ExportJob, TranscriptIssue
 from .selectors import filter_history, history_events
 from .services import request_export
 
@@ -189,3 +190,10 @@ def offering_history(request, *, offering, perms_for, **_):
 def department_history(request):
     program = head_program_or_404(request.user)
     return _history_response(request, {"offering": None, "title": f"History · {program.code} department"}, {"program": program})
+
+
+@never_cache
+def verify_transcript(request, code):
+    """Public on purpose: the student shares the code so a third party can check the PDF."""
+    issue = get_object_or_404(TranscriptIssue, code=code.replace("-", "").upper())
+    return render(request, "reports/verify.html", {"issue": issue, "p": issue.payload})

@@ -1,11 +1,12 @@
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, render
 
 from apps.accounts.decorators import require_role
-from apps.catalog.models import Enrollment
+from apps.catalog.models import Enrollment, ProgramOutcomeSet
 
 from . import selectors
+from .exports import render_transcript_pdf
 
 
 @login_required
@@ -35,6 +36,16 @@ def course(request, offering_id):
     return render(request, "reports/student_course.html", selectors.student_course_context(enrollment))
 
 
+@login_required
+@require_role("student")
 def transcript(request):
-    """T2.4 (Sprint 8) placeholder."""
-    raise Http404
+    if selectors.student_program(request.user) is None:  # e.g. a superuser
+        raise Http404
+    try:
+        pdf, issue = render_transcript_pdf(request.user, base_url=request.build_absolute_uri("/").rstrip("/"))
+    except ProgramOutcomeSet.DoesNotExist as exc:
+        raise Http404 from exc
+    response = HttpResponse(pdf, content_type="application/pdf")
+    response["Content-Disposition"] = f'attachment; filename="po-transcript-{issue.code}.pdf"'
+    response["Cache-Control"] = "private, no-store"
+    return response

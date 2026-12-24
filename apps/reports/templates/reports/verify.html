@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Verify transcript{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 760px">
+  <div class="alert alert-success" role="status">
+    <strong>✓ Genuine POlaris transcript</strong> issued {{ issue.issued_at|date:"j F Y, H:i" }}
+    (code <code>{{ issue.display_code }}</code>). Compare the numbers below with the PDF you received.
+  </div>
+  <h1 class="h4">{{ p.student_name }} · {{ p.student_number }}</h1>
+  <p class="text-body-secondary">{{ p.program }} · {{ p.po_set }} · threshold {{ p.threshold }}</p>
+  <div class="table-responsive">
+    <table class="table table-sm">
+      <thead><tr><th scope="col">PO</th><th scope="col">Outcome</th><th scope="col" class="text-end">Score</th></tr></thead>
+      <tbody>
+        {% for r in p.rows %}
+          <tr><td>PO {{ r.number }}</td><td>{{ r.short_name }}</td><td class="text-end">{{ r.display }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <p class="small text-body-secondary">These are the scores at the time of issue. Later grades do not change them.</p>
+</div>
+{% endblock %}

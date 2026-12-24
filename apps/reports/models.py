@@ -1,3 +1,5 @@
+import secrets
+
 from django.conf import settings
 from django.db import models
 
@@ -36,3 +38,29 @@ class ExportJob(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} ({self.fmt}) #{self.pk}"
+
+
+VERIFICATION_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # no 0/O or 1/I: people retype these
+
+
+def new_verification_code() -> str:
+    return "".join(secrets.choice(VERIFICATION_ALPHABET) for _ in range(12))
+
+
+class TranscriptIssue(models.Model):
+    """One downloaded PO transcript (T2.4), with a frozen copy of what was printed."""
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="transcripts")
+    code = models.CharField(max_length=12, unique=True, default=new_verification_code)
+    payload = models.JSONField()
+    issued_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-issued_at"]
+
+    def __str__(self):
+        return f"Transcript {self.display_code}"
+
+    @property
+    def display_code(self) -> str:
+        return f"{self.code[:4]}-{self.code[4:8]}-{self.code[8:]}"
