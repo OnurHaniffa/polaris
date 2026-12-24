@@ -22,8 +22,8 @@
   {% block head %}{% endblock %}
 </head>
 {# Every HTMX request sends the CSRF token in a header, so hx-post just works (§8.5). #}
-<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
-  <a class="visually-hidden-focusable" href="#main">Skip to content</a>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>                                      
+  <a class="visually-hidden-focusable btn btn-primary position-absolute m-2 z-3" href="#main">Skip to content</a>
 
   {# Signed-in pages get the app frame (sidebar + app bar); the login and password pages stay bare. #}
   {% if user.is_authenticated %}
@@ -39,7 +39,7 @@
         <div class="pl-appbar__actions">{% if assistant_enabled %}{% include "assistant/launcher.html" %}{% endif %}</div>
       </header>
   {% endif %}
-      <main id="main" class="pl-content{% if not user.is_authenticated %} pl-content--bare{% endif %}">
+            <main id="main" class="pl-content{% if not user.is_authenticated %} pl-content--bare{% endif %}" tabindex="-1">
         {% block content %}{% endblock %}
       </main>
   {% if user.is_authenticated %}
@@ -63,11 +63,11 @@
     </div>
   </div>
 
-  <script src="{% static 'vendor/bootstrap.bundle.min.js' %}"></script>
-  <script src="{% static 'vendor/htmx.min.js' %}"></script>
-  {# Chart.js on every page for now. S7-07 makes it opt-in per page to speed up the rest. #}
-  {% block chart_js %}<script src="{% static 'vendor/chart.umd.min.js' %}"></script>{% endblock %}
-  <script src="{% static 'js/polaris.js' %}"></script>
+    <script src="{% static 'vendor/bootstrap.bundle.min.js' %}" defer></script>
+  <script src="{% static 'vendor/htmx.min.js' %}" defer></script>
+  {# Chart.js loads only on pages that draw charts (S7-07). #}
+  {% block chart_js %}{% endblock %}
+  <script src="{% static 'js/polaris.js' %}" defer></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>
