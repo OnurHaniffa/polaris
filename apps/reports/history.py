@@ -55,6 +55,7 @@ ACTION_LABELS = {
     "syllabus.apply": "Setup applied from syllabus",
     "offering.clone": "Setup copied from another term",
     "term.status": "Term status changed",
+    "term.deadline": "Completion deadline set",
 }
 MAX_LISTED_CHANGES = 6
 

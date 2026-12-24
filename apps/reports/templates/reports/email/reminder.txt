@@ -1,0 +1,12 @@
+{% autoescape off %}Hello {{ instructor.first_name }},
+
+The department's deadline for {{ term.name }} was {{ deadline|date:"j F Y" }}. These courses are still incomplete in POlaris:
+{% for item in items %}
+{{ item.course }}
+{% for m in item.missing %}  - {{ m }}
+{% endfor %}  Open: {{ item.url }}
+{% endfor %}
+You get this email once a day until everything above is done.
+Stop these reminders: {{ unsubscribe_url }}
+
+POlaris{% endautoescape %}

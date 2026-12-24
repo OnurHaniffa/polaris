@@ -332,6 +332,7 @@
         </h2>
         <p class="pl-panel__note">Assessments published so far, and whether each course's mapping is complete.</p>
       </div>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'reports:term_deadline' completion_term.pk %}">Deadline and reminders</a>
     </div>
     {% if not completion %}
       <div class="pl-panel__body">
