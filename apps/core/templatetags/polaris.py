@@ -7,6 +7,7 @@ lives in exactly one place."""
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from django import template
+from django.utils.translation import get_language
 
 from apps.scoring.engine import display
 
@@ -24,10 +25,15 @@ def _to_decimal(value):
         return None
 
 
+def _turkish() -> bool:
+    return (get_language() or "").startswith("tr")  # None under translation.override(None)
+
+
 @register.filter
 def score(value):
     """86 → "86.0", Decimal("84.95") → "85.0", None → "—"."""
-    return display(_to_decimal(value))
+    formatted = display(_to_decimal(value))
+    return formatted.replace(".", ",") if _turkish() else formatted
 
 
 @register.filter
@@ -46,7 +52,7 @@ def weight(value):
     if value is None:
         return ""
     text = format(value.normalize(), "f")
-    return text
+    return text.replace(".", ",") if _turkish() else text
 
 
 @register.simple_tag(takes_context=True)
@@ -67,3 +73,17 @@ def query_transform(context, **changes):
 def get_item(mapping, key):
     """{{ some_dict|get_item:key }}. Returns None for a missing key."""
     return mapping.get(key) if mapping is not None else None
+
+
+@register.filter
+def po_short(po):
+    if _turkish() and getattr(po, "short_name_tr", ""):
+        return po.short_name_tr
+    return po.short_name
+
+
+@register.filter
+def po_description(po):
+    if _turkish() and getattr(po, "description_tr", ""):
+        return po.description_tr
+    return po.description

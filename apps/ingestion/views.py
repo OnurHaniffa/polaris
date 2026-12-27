@@ -9,10 +9,10 @@ from apps.accounts.decorators import require_job_access, require_offering_access
 from apps.catalog.selectors import active_po_set
 from apps.core.navigation import offering_tabs, safe_reverse
 
-from .forms import SyllabusUploadForm
+from .forms import ObsImportForm, SyllabusUploadForm
 from .models import IngestionJob
 from .review import ReviewForm, course_mismatches
-from .services import apply_syllabus_job, create_syllabus_job, discard_job, offering_has_grades, save_review
+from .services import apply_syllabus_job, create_obs_job, create_syllabus_job, discard_job, offering_has_grades, save_review
 from .validation import ReviewDraft
 
 
@@ -40,7 +40,44 @@ def start(request, *, offering, perms_for, **_):
     has_setup = offering.learning_outcomes.exists() or offering.assessments.exists()
     recent_jobs = offering.ingestion_jobs.filter(kind=IngestionJob.Kind.SYLLABUS)[:5]
     return render(
-        request, "ingestion/start.html", _ctx(offering, perms_for, form=form, has_setup=has_setup, recent_jobs=recent_jobs)
+        request,
+        "ingestion/start.html",
+        _ctx(
+            offering,
+            perms_for,
+            form=form,
+            obs_form=ObsImportForm(),
+            has_setup=has_setup,
+            recent_jobs=recent_jobs,
+        ),
+    )
+
+
+@login_required
+@require_POST
+@require_offering_access(edit=True)
+def start_obs(request, *, offering, perms_for, **_):
+    form = ObsImportForm(request.POST)
+    if form.is_valid():
+        try:
+            job = create_obs_job(request.user, offering, form.cleaned_data["url"])
+        except ValidationError as e:  # daily limit, or the term closed meanwhile
+            form.add_error(None, e)
+        else:
+            return redirect("ingestion:job", job_id=job.pk)
+    return render(
+        request,
+        "ingestion/start.html",
+        _ctx(
+            offering,
+            perms_for,
+            form=SyllabusUploadForm(),
+            obs_form=form,
+            active_tab="obs",
+            has_setup=offering.learning_outcomes.exists() or offering.assessments.exists(),
+            recent_jobs=offering.ingestion_jobs.filter(kind=IngestionJob.Kind.SYLLABUS)[:5],
+        ),
+        status=400,
     )
 
 

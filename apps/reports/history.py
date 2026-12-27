@@ -53,7 +53,9 @@ ACTION_LABELS = {
     "lo_po.update": "LO → PO weights saved",
     "lo_po.accept": "AI-suggested PO weights accepted",
     "syllabus.apply": "Setup applied from syllabus",
+    "offering.clone": "Setup copied from another term",
     "term.status": "Term status changed",
+    "term.deadline": "Completion deadline set",
 }
 MAX_LISTED_CHANGES = 6
 

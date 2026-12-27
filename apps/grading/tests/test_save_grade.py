@@ -9,6 +9,7 @@ from apps.core.tests.factories import (
     AssessmentFactory,
     EnrollmentFactory,
     GradeFactory,
+    MembershipFactory,
     OfferingFactory,
     UserFactory,
 )
@@ -23,7 +24,10 @@ def setup():
     offering = OfferingFactory(term__status=Term.Status.OPEN)
     assessment = AssessmentFactory(offering=offering, name="Midterm I", max_score=Decimal("100"))
     enrollment = EnrollmentFactory(offering=offering)
-    return offering, assessment, enrollment, UserFactory()
+    user = UserFactory()
+    MembershipFactory(user=user, program=offering.course.program, role="instructor")
+    offering.instructors.add(user)
+    return offering, assessment, enrollment, user
 
 
 def test_creates_draft_grade_and_audits(setup):

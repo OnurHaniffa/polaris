@@ -4,6 +4,9 @@
 {% block head %}<link rel="stylesheet" href="{% static 'css/pages/course.css' %}">{% endblock %}
 {% block content %}
   {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+  {% if perms_for.can_edit %}
+    <p class="mb-3"><a class="btn btn-outline-secondary btn-sm" href="{% url 'catalog:offering_assistants' offering_id=offering.pk %}">Manage teaching assistants</a></p>
+  {% endif %}
   <div class="pl-course">
     <div class="pl-course__main">
       {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=can_manage_enrollment student_count=student_count detailed=True can_edit=perms_for.can_edit only %}

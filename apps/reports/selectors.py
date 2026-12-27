@@ -479,6 +479,11 @@ def history_events(user, *, offering=None, program=None, kind=None, actor=None):
         qs = qs.filter(Q(offering__course__program=program) | Q(offering__isnull=True))
     else:
         return qs.none()
+    return filter_history(qs, kind=kind, actor=actor)
+
+
+def filter_history(qs, *, kind=None, actor=None):
+    """Narrow an already permission-scoped history queryset. Runs no queries itself."""
     if kind:
         qs = qs.filter(kind_filter(kind))
     if actor:

@@ -31,8 +31,8 @@
 <section class="pl-panel pl-po-page">
 {% partialdef drawer inline %}
 <div class="pl-po-detail">
-  <h3 class="pl-po-detail__head"><span class="pl-po">PO {{ po.number }}</span> {{ po.short_name }}</h3>
-  <p class="pl-po-detail__desc">{{ po.description }}</p>
+  <h3 class="pl-po-detail__head"><span class="pl-po">PO {{ po.number }}</span> {{ po|po_short }}</h3>
+  <p class="pl-po-detail__desc">{{ po|po_description }}</p>
   <div class="pl-po-detail__score">
     {% include "includes/score_badge.html" with value=score threshold=threshold only %}
     {% if score is not None %}

@@ -1,6 +1,7 @@
 from django import forms
 
 from .files import MAX_SYLLABUS_BYTES, UnsupportedFile, check_upload
+from .obs import OBS_HOST, validate_obs_url
 
 
 class SyllabusUploadForm(forms.Form):
@@ -21,6 +22,17 @@ class SyllabusUploadForm(forms.Form):
         except UnsupportedFile as e:
             raise forms.ValidationError(str(e)) from e
         return f
+
+
+class ObsImportForm(forms.Form):
+    url = forms.URLField(
+        label="OBS course page address",
+        max_length=500,
+        widget=forms.URLInput(attrs={"placeholder": f"https://{OBS_HOST}/oibs/bologna/"}),
+    )
+
+    def clean_url(self):
+        return validate_obs_url(self.cleaned_data["url"])
 
 
 from .review import ReviewForm  # noqa: E402,F401  (the code map lists ReviewForm under forms)

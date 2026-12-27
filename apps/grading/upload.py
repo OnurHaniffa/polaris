@@ -424,6 +424,11 @@ def dry_run(rows: Sequence[Sequence[str]], mapping: ColumnMapping, offering) -> 
 def plan(rows: Sequence[Sequence[str]], mapping: ColumnMapping, ctx: UploadContext) -> DryRunReport:
     if mapping.student_col is None:
         raise ValidationError("Choose the column that holds student numbers.")
+    missing_assessments = set(mapping.assessment_cols.values()) - set(ctx.assessments)
+    if missing_assessments:
+        raise ValidationError(
+            "An assessment mapped in this upload no longer exists. Return to Match columns and map the file again."
+        )
     col = mapping.student_col
     body = list(enumerate(rows[1:], start=2))  # spreadsheet row numbers: the header is row 1
 

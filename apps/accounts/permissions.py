@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from django.http import Http404
 
 from apps.accounts.models import ProgramMembership
-from apps.catalog.models import Program, Term
+from apps.catalog.models import Enrollment, Program, Term
 
 Role = ProgramMembership.Role
 ROLE_ORDER = (Role.HEAD.value, Role.INSTRUCTOR.value, Role.STUDENT.value, "admin")
@@ -75,6 +75,15 @@ def _teaches(user, offering) -> bool:
     return _authenticated(user) and offering.instructors.filter(pk=user.pk).exists()
 
 
+def is_assistant(user, offering) -> bool:
+    if not _authenticated(user):
+        return False
+    return (
+        offering.assistants.filter(user=user).exists()
+        and not offering.enrollments.filter(student=user, status=Enrollment.Status.ENROLLED).exists()
+    )
+
+
 def can_view_offering(user, offering) -> bool:
     if not _authenticated(user):
         return False
@@ -89,6 +98,10 @@ def _is_closed(offering) -> bool:
 
 def can_edit_offering(user, offering) -> bool:
     return can_view_offering(user, offering) and not _is_closed(offering)
+
+
+def can_grade_offering(user, offering) -> bool:
+    return can_edit_offering(user, offering) or (is_assistant(user, offering) and not _is_closed(offering))
 
 
 def can_view_student(user, student) -> bool:
@@ -109,20 +122,25 @@ def can_view_student(user, student) -> bool:
 class OfferingPerms:
     can_view: bool
     can_edit: bool
+    can_grade: bool
     can_publish: bool
     is_closed: bool
+    is_assistant: bool
 
 
 def offering_perms(user, offering) -> OfferingPerms:
     can_view = can_view_offering(user, offering)
     is_closed = _is_closed(offering)
     can_edit = can_view and not is_closed
+    assistant = False if can_view else is_assistant(user, offering)
 
     return OfferingPerms(
         can_view=can_view,
         can_edit=can_edit,
+        can_grade=can_edit or (assistant and not is_closed),
         can_publish=can_edit,
         is_closed=is_closed,
+        is_assistant=assistant,
     )
 
 
@@ -148,10 +166,6 @@ def can_manage_offering(user, offering) -> bool:
 
 
 def can_edit_setup(user, offering) -> bool:
-    return can_edit_offering(user, offering)
-
-
-def can_enter_grades(user, offering) -> bool:
     return can_edit_offering(user, offering)
 
 

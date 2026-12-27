@@ -23,6 +23,7 @@ urlpatterns = [
         views.assessment_delete,
         name="assessment_delete",
     ),
+    path(OFFERING + "setup/clone/", views.clone_setup_view, name="clone"),
     path(OFFERING + "mapping/", views.mapping, name="mapping"),
     path(OFFERING + "mapping/assessment-lo/", views.save_assessment_lo, name="save_assessment_lo"),
     path(OFFERING + "mapping/lo-po/", views.save_lo_po, name="save_lo_po"),

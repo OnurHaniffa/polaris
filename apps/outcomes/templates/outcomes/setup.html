@@ -6,6 +6,27 @@
 {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
   {% include "includes/setup_checklist.html" with status=status offering=offering can_manage_enrollment=can_manage_enrollment can_edit=perms_for.can_edit only %}
 
+  {% if clone_candidates %}
+    <section class="pl-panel mb-3" aria-labelledby="clone-title">
+      <div class="pl-panel__head pl-panel__head--bar">
+        <h2 class="pl-panel__title" id="clone-title">Copy last term’s setup</h2>
+      </div>
+      <div class="pl-panel__body">
+        <p class="text-body-secondary">Copies learning outcomes, assessments (without dates) and both weight grids. Grades are never copied.</p>
+        <form method="post" action="{% url 'outcomes:clone' offering_id=offering.pk %}" class="d-flex gap-2 flex-wrap">
+          {% csrf_token %}
+          <label class="visually-hidden" for="clone-source">Copy from</label>
+          <select id="clone-source" name="source_id" class="form-select w-auto">
+            {% for c in clone_candidates %}
+              <option value="{{ c.pk }}">{{ c.term.name }} · section {{ c.section }} · {{ c.lo_count }} LOs, {{ c.assessment_count }} assessments</option>
+            {% endfor %}
+          </select>
+          <button class="btn btn-primary" type="submit">Copy setup</button>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+
   <div class="pl-setup-grid">
     {# ---------------- Learning outcomes ---------------- #}
       <section class="pl-panel" id="los" aria-labelledby="los-title">

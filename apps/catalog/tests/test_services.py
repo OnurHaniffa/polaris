@@ -77,6 +77,20 @@ def test_term_lifecycle_and_audit(head):
     assert actions == ["term.create", "term.open", "term.close"]
 
 
+def test_opening_planned_term_schedules_refresh_for_each_offering(head, cse, monkeypatch):
+    term = TermFactory(status=Term.Status.PLANNED)
+    offerings = [
+        OfferingFactory(course=CourseFactory(program=cse), term=term),
+        OfferingFactory(course=CourseFactory(program=cse), term=term),
+    ]
+    refreshed = []
+    monkeypatch.setattr(services, "schedule_refresh", refreshed.append)
+
+    services.set_term_status(head, term, Term.Status.OPEN)
+
+    assert refreshed == [offering.pk for offering in offerings]
+
+
 @pytest.mark.parametrize(
     "start,target",
     [

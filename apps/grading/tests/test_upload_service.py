@@ -87,6 +87,18 @@ def test_confirm_uses_the_database_as_it_is_now(messy_existing):
     assert result.updated == 0 and result.unchanged == 3
 
 
+def test_confirm_reports_when_a_mapped_assessment_was_deleted(upload_course):
+    job = upload(upload_course, "clean.csv")
+    upload_course.midterm.delete()
+
+    with pytest.raises(ValidationError, match="no longer exists"):
+        services.apply_grade_upload(upload_course.instructor, job)
+
+    assert Grade.objects.count() == 0
+    job.refresh_from_db()
+    assert job.status == IngestionJob.Status.READY
+
+
 def test_cannot_apply_twice(upload_course):
     job = upload(upload_course, "clean.csv")
     services.apply_grade_upload(upload_course.instructor, job)

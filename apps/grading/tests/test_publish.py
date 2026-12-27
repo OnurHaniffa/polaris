@@ -35,6 +35,7 @@ def midterm():
     GradeFactory(assessment=a, enrollment=e3, score=None, is_excused=True)
     dropped = EnrollmentFactory(offering=offering, status=Enrollment.Status.DROPPED)
     GradeFactory(assessment=a, enrollment=dropped, score=Decimal("10"))
+    offering.instructors.add(UserFactory())
     return a
 
 
@@ -92,7 +93,7 @@ def test_edit_after_publish_is_a_draft_again(midterm):
     user = UserFactory()
     publish_assessment(user, midterm)
     grade = Grade.objects.get(assessment=midterm, score=Decimal("90"))
-    save_grade(user, midterm, grade.enrollment, "95")
+    save_grade(midterm.offering.instructors.first(), midterm, grade.enrollment, "95")
 
     grade.refresh_from_db()
     assert grade.score == Decimal("95") and grade.published_score == Decimal("90")
@@ -122,7 +123,7 @@ def test_stale_confirmation_is_refused(midterm):
     """The modal showed 3 changes; someone typed another grade before Confirm."""
     user = UserFactory()
     missing = Enrollment.objects.filter(offering=midterm.offering, status=Enrollment.Status.ENROLLED, grades__isnull=True).get()
-    save_grade(user, midterm, missing, "70")
+    save_grade(midterm.offering.instructors.first(), midterm, missing, "70")
     with pytest.raises(ValidationError, match="changed while the confirmation was open"):
         publish_assessment(user, midterm, expected_changes=3)
     assert not Grade.objects.filter(published_score__isnull=False).exists()
@@ -182,7 +183,7 @@ def test_scores_follow_publish_not_drafts():
     assert (_po(after, s.po1), _po(after, s.po2)) == ("85.0", "82.9")
 
     enrollment = Enrollment.objects.get(offering=s.offering, student=s.student)
-    save_grade(user, s.midterm, enrollment, "50")  # draft only
+    save_grade(s.offering.instructors.first(), s.midterm, enrollment, "50")  # draft only
     unchanged = compute_student_profile(load_student_inputs(s.student))
     assert (_po(unchanged, s.po1), _po(unchanged, s.po2)) == ("85.0", "82.9")
 

@@ -89,10 +89,12 @@ def test_missing_columns_is_a_file_error(offering):
 
 
 def test_confirm_creates_accounts_enrolls_audits_and_emails(
-    offering, head, settings, mailoutbox, django_capture_on_commit_callbacks
+    offering, head, settings, mailoutbox, django_capture_on_commit_callbacks, monkeypatch
 ):
     job = create_enrollment_import_job(head, offering, upload(HEADER + "2024-0001,new@example.edu,Ada,Lovelace,2024\n"))
 
+    refreshed = []
+    monkeypatch.setattr("apps.catalog.importers.schedule_refresh", refreshed.append)
     with django_capture_on_commit_callbacks(execute=True):
         result = confirm_enrollment_import(head, job)
 
@@ -106,6 +108,7 @@ def test_confirm_creates_accounts_enrolls_audits_and_emails(
     assert (result.created_accounts, result.enrolled) == (1, 1)
     assert len(mailoutbox) == 1 and mailoutbox[0].to == ["new@example.edu"]
     assert settings.SITE_URL in mailoutbox[0].body
+    assert refreshed == [offering.pk]
     job.refresh_from_db()
     assert job.status == IngestionJob.Status.APPLIED
 
@@ -157,10 +160,16 @@ def test_second_confirm_is_refused(offering, head):
         confirm_enrollment_import(head, job)
 
 
-def test_dropped_student_is_re_enrolled(offering, head):
+def test_dropped_student_is_re_enrolled_and_refreshes_scores(offering, head, monkeypatch, django_capture_on_commit_callbacks):
     student = UserFactory(student_number="2024-0001", email="back@example.edu")
     EnrollmentFactory(offering=offering, student=student, status="dropped")
     job = create_enrollment_import_job(head, offering, upload(HEADER + "2024-0001,back@example.edu,Back,Again,2024\n"))
-    result = confirm_enrollment_import(head, job)
+
+    refreshed = []
+    monkeypatch.setattr("apps.catalog.importers.schedule_refresh", refreshed.append)
+    with django_capture_on_commit_callbacks(execute=True):
+        result = confirm_enrollment_import(head, job)
+
     assert result.reactivated == 1
     assert Enrollment.objects.get(offering=offering, student=student).status == "enrolled"
+    assert refreshed == [offering.pk]

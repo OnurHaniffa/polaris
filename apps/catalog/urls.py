@@ -6,7 +6,9 @@ app_name = "catalog"
 
 urlpatterns = [
     path("teaching/", views.teaching, name="teaching"),
+    path("assisting/", views.assisting, name="assisting"),
     path("offerings/<int:offering_id>/", views.offering_home, name="offering"),
+    path("offerings/<int:offering_id>/assistants/", views.offering_assistants, name="offering_assistants"),
     # department: outcomes
     path("department/outcomes/", views.po_sets, name="outcomes"),
     path("department/outcomes/sets/<int:set_id>/", views.po_set_detail, name="po_set"),

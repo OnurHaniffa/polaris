@@ -8,7 +8,7 @@
   <a href="{% url 'reports:department' %}" class="pl-backlink"><i class="bi bi-arrow-left" aria-hidden="true"></i>Department overview</a>
   <div class="pl-pagehead__row">
     <div>
-      <h1 class="pl-pagehead__title"><span class="pl-po pl-po--lg">PO {{ po.number }}</span> {{ po.short_name }}</h1>
+      <h1 class="pl-pagehead__title"><span class="pl-po pl-po--lg">PO {{ po.number }}</span> {{ po|po_short }}</h1>
       <div class="pl-pagehead__meta">
         <span class="pl-chip"><i class="bi bi-{% if by == 'cohort' %}people{% else %}calendar3{% endif %}" aria-hidden="true"></i>{% if by == "cohort" %}Cohort {{ key }}{% else %}Term {{ key }}{% endif %}</span>
         <span class="pl-chip"><i class="bi bi-flag" aria-hidden="true"></i>Threshold {{ threshold|weight }}</span>

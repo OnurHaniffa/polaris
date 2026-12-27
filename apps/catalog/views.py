@@ -2,11 +2,12 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db.models import Count
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.accounts.decorators import require_offering_access, require_role
-from apps.accounts.permissions import head_program_or_404, is_head
+from apps.accounts.permissions import is_head
 from apps.accounts.services import get_or_create_student
 from apps.catalog import services
 from apps.catalog.forms import (
@@ -22,11 +23,13 @@ from apps.catalog.models import (
     Course,
     CourseOffering,
     Enrollment,
+    OfferingAssistant,
     ProgramOutcome,
     ProgramOutcomeSet,
     Term,
 )
 from apps.catalog.selectors import (
+    assisted_offerings,
     setup_status,
     setup_statuses,
     teaching_offerings,
@@ -34,6 +37,7 @@ from apps.catalog.selectors import (
 )
 from apps.core.forms import add_service_errors
 from apps.core.navigation import offering_tabs, safe_reverse
+from apps.core.programs import head_program_for
 from apps.ingestion.models import IngestionJob
 from apps.outcomes.selectors import lint_counts
 
@@ -66,6 +70,11 @@ def teaching(request):
 
 
 @login_required
+def assisting(request):
+    return render(request, "catalog/assisting.html", {"offerings": assisted_offerings(request.user)})
+
+
+@login_required
 @require_offering_access()
 def offering_home(request, offering, perms_for):
     return render(
@@ -82,8 +91,37 @@ def offering_home(request, offering, perms_for):
     )
 
 
+@login_required
+@require_http_methods(["GET", "POST"])
+@require_offering_access(edit=True)
+def offering_assistants(request, *, offering, perms_for):
+    if request.method == "POST":
+        try:
+            if "remove" in request.POST:
+                remove_id = request.POST["remove"]
+                if not remove_id.isdigit():
+                    raise Http404
+                row = get_object_or_404(OfferingAssistant.objects.select_related("user"), pk=remove_id, offering=offering)
+                name = row.user.get_full_name()
+                services.remove_assistant(request.user, row)
+                messages.success(request, f"{name} is no longer an assistant.")
+            else:
+                row = services.add_assistant(request.user, offering, request.POST.get("email", ""))
+                messages.success(request, f"{row.user.get_full_name()} can now enter draft grades.")
+        except ValidationError as exc:
+            messages.error(request, " ".join(exc.messages))
+        return redirect("catalog:offering_assistants", offering_id=offering.pk)
+
+    rows = offering.assistants.select_related("user").order_by("user__last_name", "user__first_name")
+    return render(
+        request,
+        "catalog/offering_assistants.html",
+        {"offering": offering, "perms_for": perms_for, "rows": rows},
+    )
+
+
 def _program(request):
-    return head_program_or_404(request.user)
+    return head_program_for(request)
 
 
 # ---------- terms ----------
@@ -335,7 +373,7 @@ def po_set_detail(request, set_id):
         "catalog/po_set_detail.html",
         {
             "po_set": po_set,
-            "outcomes": po_set.outcomes.annotate(links=Count("lo_weights")),
+            "outcomes": po_set.outcomes.annotate(links=Count("lo_weights")).order_by("number"),
             "copy_form": POSetCopyForm(program=program),
             "section": "outcomes",
         },
@@ -362,7 +400,7 @@ def po_set_copy(request, set_id):
         "catalog/po_set_detail.html",
         {
             "po_set": po_set,
-            "outcomes": po_set.outcomes.annotate(links=Count("lo_weights")),
+            "outcomes": po_set.outcomes.annotate(links=Count("lo_weights")).order_by("number"),
             "copy_form": form,
             "section": "outcomes",
         },

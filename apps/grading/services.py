@@ -8,11 +8,12 @@ from decimal import Decimal
 from pathlib import Path
 from uuid import uuid4
 
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from apps.accounts.permissions import can_grade_offering, can_view_offering, is_assistant
 from apps.catalog.models import Enrollment, Term
 from apps.catalog.services import ensure_term_open
 from apps.core import audit
@@ -82,9 +83,13 @@ def save_grade(user, assessment, enrollment, raw: str | None) -> Grade | None:
         raise ValidationError("This student has dropped the course.", code="dropped")
     score, is_excused = parse_score_input(raw, assessment.max_score, label=assessment.name)
     offering = assessment.offering
+    if not (can_view_offering(user, offering) or is_assistant(user, offering)):
+        raise PermissionDenied
 
     with transaction.atomic():
         _lock_open_term(offering)
+        if not can_grade_offering(user, offering):
+            raise PermissionDenied
         grade = Grade.objects.select_for_update().filter(assessment=assessment, enrollment=enrollment).first()
         if grade is None:
             if score is None and not is_excused:

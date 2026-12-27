@@ -122,3 +122,28 @@ def test_production_mode_uses_random_passwords(settings):
     out = seed("--allow-production")
     assert "student-demo-311" not in out
     assert "shown once" in out
+
+
+def test_bme_seed_is_isolated_and_reset_safe(settings):
+    settings.DEBUG = True
+    out = seed("--with-bme")
+
+    cse = Program.objects.get(code="CSE")
+    bme = Program.objects.get(code="BME")
+    assert cse.courses.count() == 12
+    assert bme.courses.count() == 2
+    assert bme.courses.filter(code__startswith="BME ").count() == 2
+    assert active_po_set(bme).label == "Demo POs (fictional)"
+    assert active_po_set(bme).outcomes.count() == 6
+    assert set(
+        Enrollment.objects.filter(offering__course__program=bme).values_list(
+            "student__memberships__program__code",
+            flat=True,
+        )
+    ) == {"BME"}
+    assert "Selin Arslan" in out
+    assert "Burak Çelik" in out
+
+    seed("--reset", "--with-bme")
+    assert cse.courses.count() == 12
+    assert bme.courses.count() == 2

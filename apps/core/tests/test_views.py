@@ -26,6 +26,18 @@ def test_healthz_reports_a_dead_cache(client, monkeypatch):
     assert response.json()["cache"] == "down"
 
 
+def test_healthz_does_not_expose_dependency_errors(client, monkeypatch):
+    def broken():
+        raise ConnectionError("postgres://private-connection")
+
+    monkeypatch.setattr("apps.core.views.connection.ensure_connection", broken)
+    response = client.get("/healthz")
+
+    assert response.status_code == 503
+    assert response.json() == {"db": "down", "cache": "ok"}
+    assert b"private-connection" not in response.content
+
+
 def test_home_requires_login(client):
     response = client.get("/")
     assert response.status_code == 302
@@ -58,3 +70,15 @@ def test_403_page_uses_the_layout_and_shows_the_reason(rf):
     assert "Fall 2025 is closed." in html
     assert "<title>Can't change this · POlaris</title>" in html
     assert "polaris.css" in html  # rendered inside base.html
+
+
+def test_sentry_check_hidden_from_normal_user(client, user):
+    client.force_login(user)
+    assert client.get("/ops/sentry-check/").status_code == 404
+
+
+def test_sentry_check_raises_for_superuser(client, django_user_model):
+    superuser = django_user_model.objects.create_superuser("admin@example.com", "password")
+    client.force_login(superuser)
+    client.raise_request_exception = False
+    assert client.get("/ops/sentry-check/").status_code == 500

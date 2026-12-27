@@ -6,13 +6,13 @@ AuditEvent written in the same transaction as the change.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import F, Max, Q
 
-from apps.catalog.models import CourseOffering
+from apps.catalog.models import CourseOffering, ProgramOutcome
 from apps.catalog.services import ensure_term_open
 from apps.core.audit import record, snapshot
 from apps.scoring.tasks import schedule_refresh
@@ -397,3 +397,97 @@ def save_lo_po_matrix(user, offering, cells: list[Cell], *, expected_version: st
                 offering=offering,
             )
         return result
+
+
+# ---------- clone another term's setup (T2.1) ----------
+
+
+@dataclass(frozen=True)
+class CloneResult:
+    los: int
+    assessments: int
+    assessment_lo_weights: int
+    lo_po_weights: int
+    dropped_lo_po_weights: int  # links to POs outside the program's active set
+
+
+def clone_setup(user, target: CourseOffering, source: CourseOffering) -> CloneResult:
+    """Copy LOs, assessments (no dates, not published) and both weight grids. Never grades."""
+    if source.pk == target.pk:
+        raise ValidationError("Choose a different offering to copy from.")
+    if source.course_id != target.course_id:
+        raise ValidationError("You can only copy the setup of the same course.")
+
+    with transaction.atomic():
+        target = _lock_offering(target)  # two clicks can't clone twice
+        ensure_term_open(target)
+        if target.learning_outcomes.exists() or target.assessments.exists():
+            raise ValidationError(
+                "This course already has learning outcomes or assessments. "
+                "Delete them first if you want to copy another term's setup."
+            )
+
+        lo_map = {
+            lo.pk: LearningOutcome.objects.create(
+                offering=target, number=lo.number, description=lo.description, source=Source.CLONED
+            )
+            for lo in source.learning_outcomes.order_by("number")
+        }
+        a_map = {
+            a.pk: Assessment.objects.create(
+                offering=target,
+                name=a.name,
+                kind=a.kind,
+                max_score=a.max_score,
+                course_weight=a.course_weight,
+                position=a.position,
+            )
+            for a in source.assessments.order_by("position", "id")
+        }
+
+        a_lo = AssessmentLOWeight.objects.bulk_create(
+            [
+                AssessmentLOWeight(
+                    assessment=a_map[w.assessment_id],
+                    learning_outcome=lo_map[w.learning_outcome_id],
+                    weight=w.weight,
+                )
+                for w in AssessmentLOWeight.objects.filter(assessment__offering=source)
+            ]
+        )
+
+        allowed_pos = set(
+            ProgramOutcome.objects.filter(po_set__program_id=target.course.program_id, po_set__is_active=True).values_list(
+                "id", flat=True
+            )
+        )
+        links, dropped = [], 0
+        for w in LOPOWeight.objects.filter(learning_outcome__offering=source):
+            if w.program_outcome_id not in allowed_pos:
+                dropped += 1
+                continue
+            links.append(
+                LOPOWeight(
+                    learning_outcome=lo_map[w.learning_outcome_id],
+                    program_outcome_id=w.program_outcome_id,
+                    weight=w.weight,
+                    rationale=w.rationale,
+                    # An unconfirmed AI suggestion stays flagged, so lint L007 still sees it.
+                    source=Source.AI_SUGGESTED if w.source == Source.AI_SUGGESTED else Source.CLONED,
+                )
+            )
+        LOPOWeight.objects.bulk_create(links)
+
+        target.cloned_from = source
+        target.save(update_fields=["cloned_from"])
+
+        result = CloneResult(len(lo_map), len(a_map), len(a_lo), len(links), dropped)
+        record(
+            user,
+            "offering.clone",
+            target,
+            offering=target,
+            after={"source_offering": source.pk, **asdict(result)},
+        )
+        schedule_refresh(target.pk)
+    return result

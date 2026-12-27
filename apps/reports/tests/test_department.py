@@ -87,3 +87,27 @@ def test_instructor_cannot_open_department(client, setup):
     MembershipFactory(user=teacher, program=a.program, role="instructor")
     client.force_login(teacher)
     assert client.get(reverse("reports:department")).status_code == 404
+
+
+def test_attainment_drilldown_preserves_dashboard_cohort_and_open_term_filters(client, setup):
+    spring, fall, a, head = setup
+    other_cohort_student = UserFactory()
+    MembershipFactory(user=other_cohort_student, program=a.program, role="student", cohort_year=2023)
+    one_lo_class(students_scores=[(other_cohort_student, 95)], term=fall, program=a.program, po=a.po)
+
+    client.force_login(head)
+    params = {"f": "1", "term_from": spring.code, "term_to": fall.code, "cohort": "2024"}
+    dashboard = client.get(reverse("reports:department"), params)
+    attainment = dashboard.context["attainment"]
+    fall_cell = next(cell for row in attainment.rows if row.po == a.po for cell in row.cells if cell.key == fall.code)
+    assert fall_cell.scored == 1
+    link_query = f"?f=1&amp;term_from={spring.code}&amp;term_to={fall.code}&amp;cohort=2024&amp;by=term&amp;key={fall.code}"
+    assert link_query in dashboard.content.decode()
+
+    drilldown = client.get(
+        reverse("reports:attainment_students", args=[a.po.pk]),
+        params | {"by": "term", "key": fall.code},
+    )
+
+    assert drilldown.status_code == 200
+    assert [user.pk for user, _row in drilldown.context["rows"]] == [a.students[0].pk]

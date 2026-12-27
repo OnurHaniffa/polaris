@@ -5,6 +5,7 @@ from pathlib import Path
 
 import environ
 from celery.schedules import crontab
+from django.utils.translation import gettext_lazy as _
 
 # settings/ → config/ → repo root: three .parent calls, not two as in the generated file
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -39,6 +40,7 @@ MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
+    "apps.core.middleware.ChosenLanguageMiddleware",  # English unless picked in the switcher
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
@@ -61,6 +63,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
+                "django.template.context_processors.i18n",
                 "apps.core.context_processors.navigation",
             ],
         },
@@ -101,6 +104,10 @@ CELERY_BROKER_CONNECTION_RETRY_ON_STARTUP = True  # the worker waits for Redis i
 CELERY_TIMEZONE = "Europe/Istanbul"
 CELERY_TIMEZONE = "Europe/Istanbul"
 CELERY_BEAT_SCHEDULE = {
+    "completion-reminders": {
+        "task": "apps.reports.tasks.send_completion_reminders",
+        "schedule": crontab(hour=8, minute=0),  # Istanbul time (CELERY_TIMEZONE)
+    },
     "delete-old-exports": {
         "task": "apps.reports.tasks.purge_old_exports",
         "schedule": crontab(hour=3, minute=15),  # after the 03:00 database backup
@@ -109,6 +116,8 @@ CELERY_BEAT_SCHEDULE = {
 USE_SCORE_SNAPSHOTS = env.bool("USE_SCORE_SNAPSHOTS", default=True)  # T2.3: dashboards read the precomputed tables
 
 LANGUAGE_CODE = "en-us"
+LANGUAGES = [("en", _("English")), ("tr", _("Turkish"))]
+LOCALE_PATHS = [BASE_DIR / "locale"]
 TIME_ZONE = "Europe/Istanbul"
 USE_I18N = True
 USE_TZ = True

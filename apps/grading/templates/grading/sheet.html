@@ -61,7 +61,7 @@
          value="{% if error %}{{ raw }}{% else %}{{ cell.input_value }}{% endif %}"
          aria-label="{{ cell.enrollment.student.get_full_name }}, {{ cell.assessment.name }}"
          {% if error %}aria-invalid="true" aria-describedby="err-{{ cell.assessment.id }}-{{ cell.enrollment.id }}"{% endif %}
-         {% if not perms_for.can_edit %}disabled{% endif %}
+         {% if not perms_for.can_grade %}disabled{% endif %}
          hx-post="{% url 'grading:cell' offering_id=offering.id assessment_id=cell.assessment.id enrollment_id=cell.enrollment.id %}"
          hx-trigger="change"
          hx-target="closest td"
@@ -74,6 +74,10 @@
 {% endpartialdef %}
 {% block content %}
 {% include "includes/offering_header.html" with offering=offering tabs=tabs perms_for=perms_for only %}
+
+{% if perms_for.is_assistant and not perms_for.can_edit %}
+  <div class="alert alert-info py-2">You are a teaching assistant on this course. You can enter draft grades; the instructor publishes them.</div>
+{% endif %}
 
 {% if perms_for.is_closed %}
   <div class="alert alert-secondary pl-sheet-closed"><i class="bi bi-lock" aria-hidden="true"></i>This term is closed. Grades are read-only.</div>

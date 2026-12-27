@@ -22,7 +22,9 @@
     <div class="pl-review-bar__actions">
       <button type="submit" form="discard-form" class="btn btn-outline-danger pl-btn-discard"><i class="bi bi-trash3" aria-hidden="true"></i>Discard</button>
       <button type="submit" class="btn btn-outline-secondary"><i class="bi bi-floppy" aria-hidden="true"></i>Save draft</button>
+      {% if not has_grades %}
       <button type="submit" class="btn btn-primary" formaction="{% url 'ingestion:apply' job_id=job.pk %}"><i class="bi bi-check2-circle" aria-hidden="true"></i>Apply to course</button>
+      {% endif %}
     </div>
   </div>
 

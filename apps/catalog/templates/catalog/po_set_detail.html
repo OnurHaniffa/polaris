@@ -1,4 +1,5 @@
 {% extends "catalog/department_base.html" %}
+{% load polaris %}
 {% block title %}{{ po_set.label }}{% endblock %}
 {% block breadcrumbs %}{% url 'catalog:outcomes' as outcomes_url %}{% include "includes/department_crumbs.html" with here=po_set.label parent_label="Program outcomes" parent_url=outcomes_url only %}{% endblock %}
 {% block page_title %}{{ po_set.label }}{% endblock %}
@@ -32,8 +33,8 @@
     {% for po in outcomes %}
       <tr>
         <td><span class="pl-po">{{ po.number }}</span></td>
-        <td class="fw-medium pl-list__name">{{ po.short_name }}</td>
-        <td class="small pl-list__muted pl-list__wording">{{ po.description }}</td>
+        <td class="fw-medium pl-list__name">{{ po|po_short }}</td>
+        <td class="small pl-list__muted pl-list__wording">{{ po|po_description }}</td>
         <td class="text-end tabular-nums">{{ po.links }}</td>
         <td class="text-end">
           <div class="pl-list__actions">

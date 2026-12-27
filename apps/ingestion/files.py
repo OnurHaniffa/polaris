@@ -117,6 +117,8 @@ def prepare_document(source: Path, workdir: Path) -> PreparedDocument:
     """Return a file `extract_syllabus` can send as-is. DOCX → UTF-8 text file; images → downscaled copy."""
     if source.stat().st_size > MAX_SYLLABUS_BYTES:
         raise UnsupportedFile("The file is larger than 20 MB. Upload only the syllabus pages.")
+    if source.suffix.lower() == ".txt":
+        return PreparedDocument(source, TEXT)
     with source.open("rb") as handle:
         head = handle.read(16)
     media_type = sniff_media_type(head, path=source)

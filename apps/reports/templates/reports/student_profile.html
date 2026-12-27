@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% load static polaris %}
+{% block chart_js %}<script src="{% static 'vendor/chart.umd.min.js' %}" defer></script>{% endblock %}
 
 {% block title %}{% if is_self %}My PO profile{% else %}{{ student.get_full_name }}: PO profile{% endif %}{% endblock %}
 
@@ -41,6 +42,12 @@
   {# The summary speaks to the student ("Your strongest outcome …"), so a head viewing it does not get it. #}
   {% if is_self and has_any_score and summary %}
     <p class="pl-pagehead__lead pl-student-lead">{{ summary|join:" " }}</p>
+  {% endif %}
+  {% if is_self and program and po_set %}
+    <div>
+      <a class="btn btn-outline-primary" href="{% url 'student:transcript' %}">Download transcript (PDF)</a>
+      <p class="small text-body-secondary mt-1 mb-0">Anyone who has the PDF can verify it online and see the same scores.</p>
+    </div>
   {% endif %}
 </header>
 
@@ -93,7 +100,7 @@
                   <a class="pl-porow__name" href="{{ detail_url }}"
                      hx-get="{{ detail_url }}" hx-target="#po-drawer-body" hx-swap="innerHTML"
                      data-bs-toggle="offcanvas" data-bs-target="#po-drawer"
-                     title="{{ row.po.description }}">{{ row.po.short_name }}</a>
+                     title="{{ row.po|po_description }}">{{ row.po|po_short }}</a>
                   {% if row.score is None %}
                     <span class="pl-evidence pl-evidence--none">No courses have contributed to this outcome yet</span>
                   {% else %}

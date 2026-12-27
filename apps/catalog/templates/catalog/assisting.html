@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}Courses I assist{% endblock %}
+{% block content %}
+<div class="container py-4">
+  <h1 class="h4">Courses I assist</h1>
+  {% for offering in offerings %}
+    <a class="d-block mb-2" href="{% url 'grading:sheet' offering_id=offering.pk %}">
+      {{ offering.course.code }} · {{ offering.course.title }} ({{ offering.term.name }})
+    </a>
+  {% empty %}
+    {% include "includes/empty_state.html" with title="No courses" message="You are not an assistant on any course." only %}
+  {% endfor %}
+</div>
+{% endblock %}

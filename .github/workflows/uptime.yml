@@ -1,0 +1,24 @@
+name: Uptime
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        host: [web-production-153e9.up.railway.app]  # production on Railway; there is no staging
+    steps:
+      - name: GET /healthz
+        run: |
+          for i in 1 2 3; do
+            if curl -fsS --max-time 10 "https://${{ matrix.host }}/healthz"; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::${{ matrix.host }} failed its health check 3 times"
+          exit 1

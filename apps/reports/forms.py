@@ -7,6 +7,7 @@ from apps.catalog.models import Term
 from apps.scoring.aggregates import BY_COHORT, BY_TERM
 
 from .history import KIND_CHOICES
+from .models import CompletionDeadline
 
 
 class DepartmentFilterForm(forms.Form):
@@ -45,3 +46,14 @@ class HistoryFilterForm(forms.Form):
         if self.is_bound and self.is_valid():
             return {"kind": self.cleaned_data["kind"] or None, "actor": self.cleaned_data["actor"] or None}
         return {"kind": None, "actor": None}
+
+
+class CompletionDeadlineForm(forms.ModelForm):
+    class Meta:
+        model = CompletionDeadline
+        fields = ["due_on", "require_all_published"]
+        widgets = {
+            "due_on": forms.DateInput(attrs={"type": "date", "class": "form-control w-auto"}, format="%Y-%m-%d"),
+            "require_all_published": forms.CheckboxInput(attrs={"class": "form-check-input"}),
+        }
+        labels = {"due_on": "Deadline", "require_all_published": "Also require every assessment to be published"}

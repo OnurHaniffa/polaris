@@ -11,7 +11,15 @@ from decimal import Decimal
 from django.contrib.auth.hashers import make_password
 
 from apps.accounts.models import ProgramMembership, User
-from apps.catalog.models import Course, CourseOffering, Enrollment, Program, Term
+from apps.catalog.models import (
+    Course,
+    CourseOffering,
+    Enrollment,
+    Program,
+    ProgramOutcome,
+    ProgramOutcomeSet,
+    Term,
+)
 from apps.catalog.selectors import active_po_set
 from apps.core.models import AuditEvent
 from apps.grading.models import Grade
@@ -90,7 +98,7 @@ class DemoBuilder:
 
     # ---------- build ----------
 
-    def build(self) -> SeedSummary:
+    def build(self, *, with_bme: bool = False) -> SeedSummary:
         self.program = Program.objects.get(code="CSE")
         self.pos = {po.number: po for po in active_po_set(self.program).outcomes.all()}
         if len(self.pos) != 11:
@@ -115,6 +123,9 @@ class DemoBuilder:
         for spec in data.OFFERINGS:
             self._offering(spec)
 
+        if with_bme:
+            self._seed_bme()
+
         self.summary.counts = {
             "terms": Term.objects.count(),
             "courses": Course.objects.count(),
@@ -124,6 +135,161 @@ class DemoBuilder:
             "grades": Grade.objects.count(),
         }
         return self.summary
+
+    def _seed_bme(self) -> None:
+        bme, _ = Program.objects.get_or_create(
+            code="BME",
+            defaults={"name": "Biomedical Engineering (demo)"},
+        )
+        po_set, _ = ProgramOutcomeSet.objects.get_or_create(
+            program=bme,
+            label="Demo POs (fictional)",
+            defaults={"effective_from_year": 2023, "is_active": True},
+        )
+        if not po_set.is_active:
+            po_set.is_active = True
+            po_set.save(update_fields=["is_active"])
+
+        po_rows = [
+            (1, "Biology fundamentals", "Apply knowledge of biology and physiology to engineering problems."),
+            (2, "Medical devices", "Design and evaluate devices that interact with the human body."),
+            (3, "Biomedical signals", "Acquire and process biomedical signals and images."),
+            (4, "Safety and ethics", "Apply patient safety, regulatory and ethical principles."),
+            (5, "Experimentation", "Plan experiments and analyse biological and clinical data."),
+            (6, "Communication", "Communicate with clinicians and engineers in writing and speech."),
+        ]
+        for number, short_name, description in po_rows:
+            ProgramOutcome.objects.update_or_create(
+                po_set=po_set,
+                number=number,
+                defaults={"short_name": short_name, "description": description},
+            )
+
+        password = self._password("head-demo-bme")
+        bme_head, _ = User.objects.get_or_create(
+            email=f"selin.arslan@{DOMAIN}",
+            defaults={"first_name": "Selin", "last_name": "Arslan"},
+        )
+        bme_head.set_password(password)
+        bme_head.save(update_fields=["password", "first_name", "last_name"])
+        ProgramMembership.objects.get_or_create(
+            user=bme_head,
+            program=bme,
+            role=ProgramMembership.Role.HEAD,
+        )
+        ProgramMembership.objects.get_or_create(
+            user=self.staff["head"],
+            program=bme,
+            role=ProgramMembership.Role.HEAD,
+        )
+
+        instructor_password = self._password("teach-demo-bme")
+        instructor, _ = User.objects.get_or_create(
+            email=f"burak.celik@{DOMAIN}",
+            defaults={"first_name": "Burak", "last_name": "Çelik"},
+        )
+        instructor.set_password(instructor_password)
+        instructor.save(update_fields=["password", "first_name", "last_name"])
+        ProgramMembership.objects.get_or_create(
+            user=instructor,
+            program=bme,
+            role=ProgramMembership.Role.INSTRUCTOR,
+        )
+        self.summary.personas.append(Persona("BME head", "Selin Arslan", bme_head.email, password))
+        self.summary.personas.append(Persona("BME instructor", "Burak Çelik", instructor.email, instructor_password))
+
+        student_password = self._password("student-demo-bme")
+        bme_students = []
+        for index in range(1, 21):
+            student, created = User.objects.get_or_create(
+                email=f"bme.student.{index:02d}@students.{DOMAIN}",
+                defaults={
+                    "first_name": "BME",
+                    "last_name": f"Student {index:02d}",
+                    "student_number": f"BME-{index:04d}",
+                },
+            )
+            if created:
+                student.set_password(student_password)
+                student.save(update_fields=["password"])
+            elif not student.student_number:
+                student.student_number = f"BME-{index:04d}"
+                student.save(update_fields=["student_number"])
+            ProgramMembership.objects.get_or_create(
+                user=student,
+                program=bme,
+                role=ProgramMembership.Role.STUDENT,
+                defaults={"cohort_year": 2024},
+            )
+            bme_students.append(student)
+
+        term = self.terms["2026F"]
+        for code, title in (
+            ("BME 201", "Biomedical Signals"),
+            ("BME 301", "Medical Device Design"),
+        ):
+            course, _ = Course.objects.get_or_create(
+                program=bme,
+                code=code,
+                defaults={"title": title, "credits": Decimal("3"), "ects": Decimal("6")},
+            )
+            offering, _ = CourseOffering.objects.get_or_create(course=course, term=term)
+            offering.instructors.set([instructor])
+
+            learning_outcomes = [
+                LearningOutcome.objects.get_or_create(
+                    offering=offering,
+                    number=number,
+                    defaults={"description": f"BME {number}: {description}"},
+                )[0]
+                for number, (_short_name, description) in enumerate(
+                    [(short_name, description) for _number, short_name, description in po_rows],
+                    start=1,
+                )
+            ]
+            for position, name in enumerate(("Midterm", "Project"), start=1):
+                assessment, _ = Assessment.objects.get_or_create(
+                    offering=offering,
+                    name=name,
+                    defaults={
+                        "kind": "exam" if position == 1 else "project",
+                        "max_score": Decimal("100"),
+                        "course_weight": Decimal("50"),
+                        "position": position,
+                        "published_at": FALL_2026_PUBLISHED_AT,
+                        "published_by": instructor,
+                    },
+                )
+                AssessmentLOWeight.objects.update_or_create(
+                    assessment=assessment,
+                    learning_outcome=learning_outcomes[position - 1],
+                    defaults={"weight": Decimal("1")},
+                )
+            for learning_outcome, po in zip(
+                learning_outcomes,
+                ProgramOutcome.objects.filter(po_set=po_set).order_by("number"),
+                strict=False,
+            ):
+                LOPOWeight.objects.update_or_create(
+                    learning_outcome=learning_outcome,
+                    program_outcome=po,
+                    defaults={"weight": Decimal("1"), "source": Source.MANUAL},
+                )
+
+            enrollments = [Enrollment.objects.get_or_create(offering=offering, student=student)[0] for student in bme_students]
+            for position, assessment in enumerate(offering.assessments.order_by("position"), start=1):
+                for index, enrollment in enumerate(enrollments, start=1):
+                    score = Decimal(str(70 + ((index + position * 3) % 21)))
+                    Grade.objects.update_or_create(
+                        assessment=assessment,
+                        enrollment=enrollment,
+                        defaults={
+                            "score": score,
+                            "published_score": score,
+                            "published_at": FALL_2026_PUBLISHED_AT,
+                            "updated_by": instructor,
+                        },
+                    )
 
     def _staff(self) -> None:
         password = self._password("teach-demo-311")

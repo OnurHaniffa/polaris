@@ -1,0 +1,16 @@
+flowchart LR
+    browser["Browser<br/>HTTPS"] --> web["Django web<br/>Gunicorn"]
+
+    subgraph runtime["Application runtime"]
+        web --> postgres["PostgreSQL<br/>system of record"]
+        web --> redis["Redis<br/>broker and cache"]
+        redis --> worker["Celery worker + beat<br/>score refresh, exports, reminders"]
+        worker --> postgres
+    end
+
+    github["GitHub Actions<br/>CI and CD"] -->|"main deploy"| railway["Railway web service"]
+    railway --> web
+    web --> openai["OpenAI API<br/>syllabus extraction + assistant"]
+    web --> mail
+    worker --> openai
+    worker --> mail["Email backend<br/>configured by EMAIL_URL"]

@@ -29,12 +29,8 @@ DAILY_UPLOAD_LIMIT = 10
 EXTENSIONS = {PDF: ".pdf", DOCX: ".docx", PNG: ".png", JPEG: ".jpg", WEBP: ".webp"}
 
 
-def create_syllabus_job(user, offering, uploaded_file, *, media_type: str) -> IngestionJob:
-    """Store the file under a random name, create a PENDING job, and queue the extraction
-    once the job row is committed (never before: the worker would find no row)."""
-    from .tasks import run_syllabus_extraction  # local import: tasks imports the app's other modules
-
-    ensure_term_open(offering)
+def check_daily_limit(user) -> None:
+    """File uploads and OBS imports share one limit: both end in the same paid model call."""
     since = timezone.now() - timedelta(days=1)
     recent = IngestionJob.objects.filter(created_by=user, kind=IngestionJob.Kind.SYLLABUS, created_at__gte=since).count()
     if recent >= DAILY_UPLOAD_LIMIT:
@@ -42,6 +38,35 @@ def create_syllabus_job(user, offering, uploaded_file, *, media_type: str) -> In
             f"You've uploaded {DAILY_UPLOAD_LIMIT} syllabi in the last 24 hours. "
             "Please try again tomorrow or set up the course manually."
         )
+
+
+def create_obs_job(user, offering, url: str) -> IngestionJob:
+    from .obs import validate_obs_url
+    from .tasks import run_obs_import  # local import: tasks imports the app's other modules
+
+    ensure_term_open(offering)
+    clean = validate_obs_url(url)
+    check_daily_limit(user)
+    with transaction.atomic():
+        job = IngestionJob.objects.create(
+            offering=offering,
+            kind=IngestionJob.Kind.SYLLABUS,
+            source_url=clean,
+            original_filename="obs-page.txt",
+            created_by=user,
+        )
+        audit.record(user, "syllabus.upload", job, after={"obs_url": clean}, offering=offering)
+        enqueue_on_commit(run_obs_import, job.pk)
+    return job
+
+
+def create_syllabus_job(user, offering, uploaded_file, *, media_type: str) -> IngestionJob:
+    """Store the file under a random name, create a PENDING job, and queue the extraction
+    once the job row is committed (never before: the worker would find no row)."""
+    from .tasks import run_syllabus_extraction  # local import: tasks imports the app's other modules
+
+    ensure_term_open(offering)
+    check_daily_limit(user)
 
     original_name = uploaded_file.name[:255]
     uploaded_file.name = f"{uuid.uuid4().hex}{EXTENSIONS[media_type]}"  # random name on disk (spec 7.8)

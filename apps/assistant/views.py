@@ -5,8 +5,9 @@ from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
 from apps.accounts.models import ProgramMembership
-from apps.accounts.permissions import can_view_offering, head_program
+from apps.accounts.permissions import can_view_offering
 from apps.catalog.models import CourseOffering
+from apps.core.programs import head_program_for
 
 from .services import AssistantError, ask
 
@@ -35,7 +36,7 @@ def ask_view(request):
     if getattr(request, "active_role", None) not in ALLOWED_ROLES:
         raise PermissionDenied("Ask POlaris is for instructors and the department head.")
     offering = _offering(request)
-    program = head_program(request.user) if offering is None and request.active_role in DEPARTMENT_ROLES else None
+    program = head_program_for(request) if offering is None and request.active_role in DEPARTMENT_ROLES else None
     question = request.POST.get("question", "")
     context = {"question": question.strip()}
     try:

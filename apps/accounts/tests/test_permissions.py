@@ -82,6 +82,7 @@ def test_offering_perms_follow_the_spec_table(world, persona):
     open_perms = offering_perms(user, world.open_offering)
     assert open_perms.can_view == (READ_OFFERING[persona] == 200)
     assert open_perms.can_edit == (WRITE_OPEN[persona] == 200)
+    assert open_perms.can_grade == open_perms.can_edit
     assert open_perms.can_publish == open_perms.can_edit
     assert not open_perms.is_closed
 
@@ -104,8 +105,10 @@ def test_offering_perms_is_a_frozen_dataclass_with_the_spec_fields(world):
     assert {f.name for f in dataclasses.fields(OfferingPerms)} == {
         "can_view",
         "can_edit",
+        "can_grade",
         "can_publish",
         "is_closed",
+        "is_assistant",
     }
     perms = offering_perms(world.users["head"], world.open_offering)
     with pytest.raises(dataclasses.FrozenInstanceError):

@@ -1,27 +1,28 @@
 from __future__ import annotations
 
 from django.urls import NoReverseMatch, reverse
+from django.utils.translation import gettext_lazy as _
 
 ROLE_LABELS = {
-    "head": "Department head",
-    "instructor": "Instructor",
-    "student": "Student",
-    "admin": "Admin",
+    "head": _("Department head"),
+    "instructor": _("Instructor"),
+    "student": _("Student"),
+    "admin": _("Admin"),
 }
 
 # (label, url name) per active role, in navbar order
 NAV = {
-    "student": [("My profile", "student:profile")],
-    "instructor": [("My courses", "catalog:teaching")],
+    "student": [(_("My profile"), "student:profile")],
+    "instructor": [(_("My courses"), "catalog:teaching")],
     "head": [
-        ("Overview", "reports:department"),
-        ("Offerings", "catalog:offerings"),
-        ("Terms", "catalog:terms"),
-        ("Courses", "catalog:courses"),
-        ("Outcomes", "catalog:outcomes"),
-        ("My courses", "catalog:teaching"),
+        (_("Overview"), "reports:department"),
+        (_("Offerings"), "catalog:offerings"),
+        (_("Terms"), "catalog:terms"),
+        (_("Courses"), "catalog:courses"),
+        (_("Outcomes"), "catalog:outcomes"),
+        (_("My courses"), "catalog:teaching"),
     ],
-    "admin": [("Offerings", "catalog:offerings"), ("Django admin", "admin:index")],
+    "admin": [(_("Offerings"), "catalog:offerings"), (_("Django admin"), "admin:index")],
 }
 
 # Bootstrap Icons name (without "bi-") per nav target, shown in the sidebar.
@@ -38,12 +39,12 @@ ICONS = {
 
 # Each tab: (label, url name). Tabs whose view doesn't exist yet are hidden.
 OFFERING_TABS = [
-    ("Overview", "catalog:offering"),
-    ("Setup", "outcomes:setup"),
-    ("Mapping", "outcomes:mapping"),
-    ("Grades", "grading:sheet"),
-    ("Results", "reports:results"),
-    ("History", "reports:history"),
+    (_("Overview"), "catalog:offering"),
+    (_("Setup"), "outcomes:setup"),
+    (_("Mapping"), "outcomes:mapping"),
+    (_("Grades"), "grading:sheet"),
+    (_("Results"), "reports:results"),
+    (_("History"), "reports:history"),
 ]
 
 

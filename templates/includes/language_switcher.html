@@ -1,0 +1,16 @@
+{% load i18n %}
+<form action="{% url 'set_language' %}" method="post" class="d-flex align-items-center gap-2">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <label class="visually-hidden" for="pl-language">{% translate "Language" %}</label>
+  <select id="pl-language" name="language" class="form-select form-select-sm" aria-label="{% translate 'Language' %}">
+    {% get_current_language as current_language %}
+    {% get_available_languages as available_languages %}
+    {% for language_code, language_name in available_languages %}
+      <option value="{{ language_code }}" {% if language_code == current_language|slice:":2" %}selected{% endif %}>
+        {{ language_name }}
+      </option>
+    {% endfor %}
+  </select>
+  <button class="btn btn-sm btn-outline-secondary" type="submit">{% translate "Apply" %}</button>
+</form>

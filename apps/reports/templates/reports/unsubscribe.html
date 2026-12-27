@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Reminder emails{% endblock %}
+{% block content %}
+<div class="container py-5" style="max-width: 560px">
+  {% if invalid %}
+    <h1 class="h4">This link has expired</h1>
+    <p>Use the link in a reminder email from the last 90 days, or ask the department head.</p>
+  {% else %}
+    <h1 class="h4">Completion reminders</h1>
+    <p>Reminders are currently <strong>{{ pref.enabled|yesno:"on,off" }}</strong> for {{ pref.user.email }}.</p>
+    <form method="post">
+      {% csrf_token %}
+      {% if pref.enabled %}
+        <input type="hidden" name="enabled" value="0">
+        <button class="btn btn-outline-danger" type="submit">Stop reminder emails</button>
+      {% else %}
+        <input type="hidden" name="enabled" value="1">
+        <button class="btn btn-primary" type="submit">Turn reminders back on</button>
+      {% endif %}
+    </form>
+  {% endif %}
+</div>
+{% endblock %}

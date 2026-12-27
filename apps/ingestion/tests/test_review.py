@@ -6,6 +6,7 @@ from django.core.files.base import ContentFile
 from django.http import QueryDict
 from django.urls import reverse
 
+from apps.core.tests.factories import AssessmentFactory, EnrollmentFactory, GradeFactory
 from apps.ingestion.models import IngestionJob
 from apps.ingestion.review import (
     A_LO,
@@ -233,6 +234,19 @@ def test_review_actions_sit_in_one_sticky_bar(client, wizard, ready_job):
     assert "Discard" in bar and "Save draft" in bar and "Apply to course" in bar
     assert 'form="discard-form"' in html
     assert f'formaction="{reverse("ingestion:apply", args=[ready_job.pk])}"' in html
+
+
+def test_apply_action_is_hidden_when_course_has_grades(client, wizard, ready_job):
+    assessment = AssessmentFactory(offering=wizard.offering)
+    GradeFactory(
+        assessment=assessment,
+        enrollment=EnrollmentFactory(offering=wizard.offering),
+        score=Decimal("70"),
+    )
+
+    html = _review_html(client, wizard, ready_job)
+
+    assert "Apply to course" not in html
 
 
 def test_every_weight_shows_where_it_came_from(client, wizard, ready_job):

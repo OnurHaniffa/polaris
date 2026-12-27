@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}Assistants · {{ offering.course.code }}{% endblock %}
+{% block content %}
+<div class="container py-4" style="max-width: 720px">
+  <h1 class="h4">Teaching assistants · {{ offering.course.code }} ({{ offering.term.name }})</h1>
+  <p class="text-body-secondary">Assistants can enter draft grades on this course's grade sheet. They can't publish, change the setup or weights, upload grades, or see results.</p>
+  <form method="post" class="d-flex gap-2 mb-4">
+    {% csrf_token %}
+    <label class="visually-hidden" for="assistant-email">Assistant's email</label>
+    <input id="assistant-email" class="form-control" type="email" name="email" placeholder="name@live.acibadem.edu.tr" required>
+    <button class="btn btn-primary" type="submit">Add</button>
+  </form>
+  {% if rows %}
+    <ul class="list-group">
+      {% for row in rows %}
+        <li class="list-group-item d-flex justify-content-between align-items-center">
+          {{ row.user.get_full_name }} <span class="text-body-secondary small">{{ row.user.email }}</span>
+          <form method="post">{% csrf_token %}<button class="btn btn-sm btn-outline-danger" name="remove" value="{{ row.pk }}">Remove</button></form>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="alert alert-secondary">No assistants are assigned to this offering.</div>
+  {% endif %}
+</div>
+{% endblock %}

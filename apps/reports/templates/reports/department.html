@@ -160,7 +160,7 @@
       <tbody>
         {% for s in summaries %}
           <tr>
-            <th scope="row" class="dept-po-name" title="{{ s.po.description }}"><span class="pl-po">PO {{ s.po.number }}</span> {{ s.po.short_name }}</th>
+            <th scope="row" class="dept-po-name" title="{{ s.po|po_description }}"><span class="pl-po">PO {{ s.po.number }}</span> {{ s.po|po_short }}</th>
             <td class="text-end">{% include "includes/score_badge.html" with value=s.mean threshold=threshold only %}</td>
             <td class="text-end dept-muted">{% if s.n_evidence %}{{ s.n_evidence }}{% else %}—{% endif %}</td>
             <td>
@@ -239,11 +239,11 @@
         <tbody>
           {% for row in attainment.rows %}
             <tr>
-              <th scope="row" class="dept-po-name dept-po-name--compact"><span class="pl-po">PO {{ row.po.number }}</span> <span class="dept-muted fw-normal">{{ row.po.short_name }}</span></th>
+              <th scope="row" class="dept-po-name dept-po-name--compact"><span class="pl-po">PO {{ row.po.number }}</span> <span class="dept-muted fw-normal">{{ row.po|po_short }}</span></th>
               {% for cell in row.cells %}
                 <td class="text-end num text-nowrap">
                   {% if cell.rate is None %}<span class="dept-muted">–</span>
-                  {% else %}<a href="{% url 'reports:attainment_students' row.po.pk %}?by={{ attainment.by }}&amp;key={{ cell.key }}">{{ cell.rate|pct }}</a>
+                  {% else %}<a href="{% url 'reports:attainment_students' row.po.pk %}{% query_transform by=attainment.by key=cell.key %}">{{ cell.rate|pct }}</a>
                     <span class="small dept-muted">({{ cell.attaining }}/{{ cell.scored }})</span>{% endif %}
                 </td>
               {% endfor %}
@@ -277,7 +277,7 @@
           <tr>
             <th scope="col">Course</th>
             {% for po in coverage.pos %}
-              <th scope="col" class="text-center"><abbr title="{{ po.short_name }}: {{ po.description }}">PO&nbsp;{{ po.number }}</abbr></th>
+              <th scope="col" class="text-center">              <abbr title="{{ po|po_short }}: {{ po|po_description }}">PO&nbsp;{{ po.number }}</abbr></th>
             {% endfor %}
           </tr>
         </thead>
@@ -314,7 +314,7 @@
     {% if coverage.flagged %}
       <ul class="dept-flaglist" aria-label="Under-covered program outcomes">
         {% for t in coverage.flagged %}
-          <li><span class="dept-warn" aria-hidden="true">⚠</span> <strong>PO {{ t.po.number }}</strong> {{ t.po.short_name }}: {{ t.flags|join:"; " }}</li>
+          <li><span class="dept-warn" aria-hidden="true">⚠</span> <strong>PO {{ t.po.number }}</strong> {{ t.po|po_short }}: {{ t.flags|join:"; " }}</li>
         {% endfor %}
       </ul>
     {% endif %}
@@ -332,6 +332,7 @@
         </h2>
         <p class="pl-panel__note">Assessments published so far, and whether each course's mapping is complete.</p>
       </div>
+      <a class="btn btn-sm btn-outline-primary" href="{% url 'reports:term_deadline' completion_term.pk %}">Deadline and reminders</a>
     </div>
     {% if not completion %}
       <div class="pl-panel__body">

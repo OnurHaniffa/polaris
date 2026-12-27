@@ -24,7 +24,7 @@ from .upload import ColumnMapping, DryRunReport
 
 @login_required
 @require_GET
-@require_offering_access(edit=False)
+@require_offering_access(allow_assistants=True)
 def sheet(request, *, offering, perms_for, **_):
     data = selectors.grade_sheet(offering)
     return render(
@@ -41,7 +41,7 @@ def sheet(request, *, offering, perms_for, **_):
 
 @login_required
 @require_POST
-@require_offering_access(edit=True)
+@require_offering_access(edit=True, allow_assistants=True)
 def cell(request, *, offering, perms_for, assessment_id, enrollment_id, **_):
     assessment = get_object_or_404(Assessment, pk=assessment_id, offering=offering)
     enrollment = get_object_or_404(

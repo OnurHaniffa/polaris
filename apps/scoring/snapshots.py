@@ -11,7 +11,7 @@ from decimal import Decimal
 from django.db import connection, transaction
 from django.utils import timezone
 
-from apps.accounts.models import User
+from apps.accounts.models import ProgramMembership, User
 from apps.catalog.models import CourseOffering, Enrollment, Term
 from apps.catalog.selectors import po_set_for_student
 
@@ -63,6 +63,19 @@ def snapshot_offering(offering: CourseOffering) -> int:
         for student_id in sorted(enrolled | previous_students):
             _snapshot_student_id(student_id, program, now)
     return len(enrolled)
+
+
+def snapshot_all_students() -> int:
+    """Rewrite the PO rows of every student in every program. Needed when a term opens: each
+    student gets a row for the new term, enrolled in it or not, like the live engine counts them."""
+    memberships = ProgramMembership.objects.filter(role=ProgramMembership.Role.STUDENT).select_related("program")
+    now = timezone.now()
+    count = 0
+    for membership in memberships.order_by("program_id", "user_id"):
+        with transaction.atomic():
+            _snapshot_student_id(membership.user_id, membership.program, now)
+        count += 1
+    return count
 
 
 def snapshot_student(student, program) -> None:

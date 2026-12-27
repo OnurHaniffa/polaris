@@ -19,7 +19,9 @@ merge commits.
 | 5 | 16–22 Nov | 15 | **0** | everything | Paused: midterms |
 | 6 | 23–29 Nov | 24 | **0** | everything | Paused: midterms and other courses |
 | 7 | 30 Nov–6 Dec | 23 | **0** | everything | Paused. The feature-complete milestone (6 Dec) was missed |
-| 8 | 7–13 Dec | 38 (re-planned) | in progress | | Work resumed 9 Dec. From now on every story goes through a pull request with CI green |
+| 8 | 7–13 Dec | 38 (re-planned) | **31** | | 7 stories (board, 24 Dec). Work resumed 9 Dec; from now on every story goes through a pull request with CI green |
+| 9 | 14–20 Dec | — | **30** | | From the board, 24 Dec |
+| 10 | 21–27 Dec | — | **15** (to 25 Dec) | | S7-06 (3), S7-07 (2), S8-01 (2), S8-04 (3), S8-03 (5) |
 
 **Average velocity, Sprints 0–3: 22 points per sprint** (89 of 99 planned points done). The Sprint 1
 forecast was 24.

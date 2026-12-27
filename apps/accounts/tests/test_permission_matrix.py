@@ -56,6 +56,8 @@ from apps.accounts.tests.permission_world import (
     build_world,
 )
 from apps.outcomes.models import Assessment, LearningOutcome
+from apps.reports.models import TranscriptIssue
+from apps.reports.tasks import unsubscribe_token
 
 # Not ours: Django's admin has its own staff-only login (tested separately below), and
 # the debug toolbar only exists in DEBUG.
@@ -127,6 +129,18 @@ STUDENT_PROFILE = {
 def _status(table: dict, allowed: int) -> dict:
     """Same people as `table`, but the allowed ones get `allowed` (e.g. 302 after a POST)."""
     return {p: (allowed if code == 200 else code) for p, code in table.items()}
+
+
+def _transcript_code(world):
+    issue, _ = TranscriptIssue.objects.get_or_create(
+        student=world.users["student"],
+        defaults={"payload": {"rows": []}},
+    )
+    return {"code": issue.code}
+
+
+def _unsubscribe(world):
+    return {"token": unsubscribe_token(world.users["instructor"])}
 
 
 def _cse_set(world):
@@ -303,6 +317,22 @@ EXPORT_OWNER_ONLY = {**NOWHERE, "anonymous": 302, "instructor": 200}
 ROWS: list[Row] = [
     Row("healthz", "GET", PUBLIC),
     Row("home", "GET", HOME),
+    Row("set_language", "POST", {p: 400 for p in PERSONAS}),
+    Row("switch_program", "POST", {p: (302 if p == "anonymous" else 404) for p in PERSONAS}),
+    Row(
+        "sentry_check",
+        "GET",
+        {
+            "anonymous": 302,
+            "student": 404,
+            "other_student": 404,
+            "instructor": 404,
+            "other_instructor": 404,
+            "head": 404,
+            "other_head": 404,
+            "admin": 500,
+        },
+    ),
     Row("styleguide", "GET", NOWHERE),
     # Already logged in → sent home instead of seeing the form again.
     Row("accounts:login", "GET", {p: (200 if p == "anonymous" else 302) for p in PERSONAS}),
@@ -325,6 +355,23 @@ ROWS: list[Row] = [
     Row("catalog:enrollment_import_confirm", "POST", ENROLLMENT_JOB_CONFIRM, _enrollment_job),
     Row("accounts:password_reset_complete", "GET", PUBLIC),
     Row("catalog:teaching", "GET", TEACHING),
+    Row("catalog:assisting", "GET", {p: (302 if p == "anonymous" else 200) for p in PERSONAS}),
+    Row(
+        "catalog:offering_assistants",
+        "GET",
+        {
+            "anonymous": 302,
+            "student": 404,
+            "other_student": 404,
+            "instructor": 200,
+            "other_instructor": 404,
+            "head": 200,
+            "other_head": 404,
+            "admin": 200,
+        },
+        offering_kwargs("open_offering"),
+        "open",
+    ),
     Row("catalog:offering", "GET", READ_OFFERING, offering_kwargs("open_offering"), "open"),
     Row("catalog:offering", "GET", READ_OFFERING, offering_kwargs("closed_offering"), "closed"),
     # S2-03: department pages
@@ -353,6 +400,8 @@ ROWS: list[Row] = [
     *offering_rows("outcomes:assessment_create", "GET", offering_kwargs),
     *offering_rows("outcomes:assessment_edit", "GET", _with_assessment),
     *offering_rows("outcomes:assessment_delete", "GET", _with_assessment),
+    # S8-01: an empty POST names no source → 404 for those allowed in.
+    *offering_rows("outcomes:clone", "POST", offering_kwargs, _status(WRITE_OPEN, 404)),
     # S2-05: weight grids. An empty POST has no version / no cell, so the views answer 400.
     *offering_rows("outcomes:mapping", "GET", offering_kwargs, READ_OFFERING, READ_OFFERING),
     *offering_rows("outcomes:save_assessment_lo", "POST", offering_kwargs, _status(WRITE_OPEN, 400)),
@@ -367,6 +416,7 @@ ROWS: list[Row] = [
     *offering_rows("grading:unpublish", "GET", _with_assessment),
     *offering_rows("grading:upload", "GET", offering_kwargs),
     *offering_rows("ingestion:start", "GET", offering_kwargs),
+    *offering_rows("ingestion:start_obs", "POST", offering_kwargs, _status(WRITE_OPEN, 400)),
     *offering_rows("ingestion:job", "GET", _syllabus_job),
     *offering_rows("ingestion:status", "GET", _syllabus_job),
     *offering_rows("ingestion:review", "GET", _ready_syllabus_job),
@@ -382,7 +432,9 @@ ROWS: list[Row] = [
     Row("student:profile", "GET", STUDENT_PROFILE),
     Row("student:po_detail", "GET", STUDENT_PAGE, _cse_po),
     Row("student:course", "GET", STUDENT_PAGE, offering_kwargs("open_offering"), "open"),
-    Row("student:transcript", "GET", NOWHERE),
+    # other_student's program has no PO set and admin is no student → 404.
+    Row("student:transcript", "GET", STUDENT_PAGE),
+    Row("reports:verify_transcript", "GET", PUBLIC, _transcript_code),
     # S3-02 / S3-03: department + results
     Row(
         "reports:department_student",
@@ -411,6 +463,9 @@ ROWS: list[Row] = [
     Row("reports:department_export", "POST", DEPARTMENT_EXPORT, lambda world: {"fmt": "pdf"}),
     Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
     Row("reports:export_status", "GET", EXPORT_OWNER_ONLY, _export_job),
+    # S8-03: reminders
+    Row("reports:term_deadline", "GET", DEPARTMENT, _term),
+    Row("reports:reminders_unsubscribe", "GET", PUBLIC, _unsubscribe),
     # S7-05: audit history
     *offering_rows("reports:history", "GET", offering_kwargs, READ_OFFERING, READ_OFFERING),
     Row("reports:department_history", "GET", DEPARTMENT),
@@ -421,7 +476,9 @@ ROWS: list[Row] = [
 
 
 @pytest.fixture
-def world(db) -> World:
+def world(db, monkeypatch) -> World:
+    # The matrix checks access, not PDF rendering (which needs Pango).
+    monkeypatch.setattr("apps.reports.exports.html_to_pdf", lambda html: b"%PDF-fake")
     return build_world()
 
 

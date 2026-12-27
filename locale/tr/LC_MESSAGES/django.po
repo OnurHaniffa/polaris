@@ -1,0 +1,105 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: tr\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgid "English"
+msgstr "İngilizce"
+
+msgid "Turkish"
+msgstr "Türkçe"
+
+msgid "Department head"
+msgstr "Bölüm başkanı"
+
+msgid "Instructor"
+msgstr "Öğretim görevlisi"
+
+msgid "Teaching Assistant"
+msgstr "Öğretim asistanı"
+
+msgid "Student"
+msgstr "Öğrenci"
+
+msgid "Admin"
+msgstr "Yönetici"
+
+msgid "My profile"
+msgstr "Profilim"
+
+msgid "My courses"
+msgstr "Derslerim"
+
+msgid "Overview"
+msgstr "Genel bakış"
+
+msgid "Offerings"
+msgstr "Ders açılımları"
+
+msgid "Terms"
+msgstr "Dönemler"
+
+msgid "Courses"
+msgstr "Dersler"
+
+msgid "Outcomes"
+msgstr "Çıktılar"
+
+msgid "Django admin"
+msgstr "Yönetim paneli"
+
+msgid "Setup"
+msgstr "Kurulum"
+
+msgid "Mapping"
+msgstr "Eşleştirme"
+
+msgid "Grades"
+msgstr "Notlar"
+
+msgid "Results"
+msgstr "Sonuçlar"
+
+msgid "History"
+msgstr "Geçmiş"
+
+msgid "View as"
+msgstr "Şu rolde görüntüle"
+
+msgid "Signed in as"
+msgstr "Oturum açan kullanıcı"
+
+msgid "Main"
+msgstr "Ana"
+
+msgid "Log out"
+msgstr "Çıkış yap"
+
+msgid "Switch between light and dark mode"
+msgstr "Açık ve koyu tema arasında geçiş yap"
+
+msgid "Language"
+msgstr "Dil"
+
+msgid "Apply"
+msgstr "Uygula"
+
+msgid "Log in"
+msgstr "Oturum aç"
+
+msgid "Program outcome scores for every student, built from the grades instructors already enter."
+msgstr "Her öğrencinin program çıktısı puanları, öğretim elemanlarının girdiği notlardan oluşturulur."
+
+msgid "Log in to POlaris"
+msgstr "POlaris'te oturum aç"
+
+msgid "Password"
+msgstr "Şifre"
+
+msgid "Forgot your password?"
+msgstr "Şifrenizi mi unuttunuz?"
+
+msgid "Accounts are created by the department. There is no public sign-up."
+msgstr "Hesaplar bölüm tarafından oluşturulur. Herkese açık kayıt yoktur."

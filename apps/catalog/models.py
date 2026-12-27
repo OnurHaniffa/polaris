@@ -39,6 +39,8 @@ class ProgramOutcome(models.Model):
     number = models.PositiveSmallIntegerField()  # 1..11
     short_name = models.CharField(max_length=80)
     description = models.TextField()
+    short_name_tr = models.CharField(max_length=80, blank=True)
+    description_tr = models.TextField(blank=True)
 
     class Meta:
         ordering = ["number"]
@@ -105,6 +107,19 @@ class CourseOffering(models.Model):
     def __str__(self):
         suffix = "" if self.section == "1" else f" (section {self.section})"
         return f"{self.course.code} · {self.term.name}{suffix}"
+
+
+class OfferingAssistant(models.Model):
+    offering = models.ForeignKey(CourseOffering, on_delete=models.CASCADE, related_name="assistants")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="assisting")
+    added_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["offering", "user"], name="uniq_assistant")]
+
+    def __str__(self):
+        return f"{self.user} assisting {self.offering}"
 
 
 class Enrollment(models.Model):

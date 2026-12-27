@@ -97,6 +97,24 @@ def teaching_offerings(user):
     )
 
 
+def assisted_offerings(user):
+    if user is None or not user.is_authenticated or not user.is_active:
+        return CourseOffering.objects.none()
+    enrolled = Enrollment.objects.filter(
+        offering_id=OuterRef("pk"),
+        student=user,
+        status=Enrollment.Status.ENROLLED,
+    )
+    return (
+        CourseOffering.objects.filter(assistants__user=user)
+        .annotate(user_enrolled=Exists(enrolled))
+        .filter(user_enrolled=False)
+        .distinct()
+        .select_related("course", "term")
+        .order_by("-term__starts_on", "course__code", "section")
+    )
+
+
 def visible_enrollments(user, offering, *, include_dropped=False):
     """Return enrollments only when the user may view the offering."""
     if not can_view_offering(user, offering):

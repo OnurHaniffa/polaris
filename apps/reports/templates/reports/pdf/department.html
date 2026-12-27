@@ -14,7 +14,7 @@
     <thead><tr><th>PO</th><th>Outcome</th><th class="num">Average</th><th class="num">Students with evidence</th><th class="num">Attainment rate</th></tr></thead>
     <tbody>
       {% for s in summaries %}
-        <tr><td>PO {{ s.po.number }}</td><td>{{ s.po.short_name }}</td><td class="num">{{ s.mean|score }}</td><td class="num">{{ s.n_evidence }}</td><td class="num">{{ s.rate|pct }}</td></tr>
+        <tr><td>PO {{ s.po.number }}</td><td>{{ s.po|po_short }}</td><td class="num">{{ s.mean|score }}</td><td class="num">{{ s.n_evidence }}</td><td class="num">{{ s.rate|pct }}</td></tr>
       {% empty %}
         <tr><td colspan="5" class="empty">No program outcomes defined.</td></tr>
       {% endfor %}
@@ -27,7 +27,7 @@
       <thead><tr><th>PO</th>{% for col in attainment.columns %}<th class="num">{{ col.label }}</th>{% endfor %}</tr></thead>
       <tbody>
         {% for row in attainment.rows %}
-          <tr><td>PO {{ row.po.number }} {{ row.po.short_name }}</td>
+          <tr><td>PO {{ row.po.number }} {{ row.po|po_short }}</td>
             {% for cell in row.cells %}<td class="num">{{ cell.rate|pct }}</td>{% endfor %}
           </tr>
         {% endfor %}
@@ -45,7 +45,7 @@
       <tr><th>Total</th>{% for t in coverage.totals %}<th class="num{% if t.flags %} flag{% endif %}">{{ t.value }}{% if t.flags %} ⚠{% endif %}</th>{% endfor %}</tr>
     </tbody>
   </table>
-  {% for t in coverage.flagged %}<p class="flag">⚠ PO {{ t.po.number }} {{ t.po.short_name }}: {{ t.flags|join:"; " }}</p>{% endfor %}
+  {% for t in coverage.flagged %}<p class="flag">⚠ PO {{ t.po.number }} {{ t.po|po_short }}: {{ t.flags|join:"; " }}</p>{% endfor %}
 
   {% if completion_term %}
     <h2>{{ completion_term.name }} completion: {{ completion_done }}/{{ completion|length }} courses fully published</h2>

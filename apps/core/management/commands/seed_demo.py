@@ -24,8 +24,13 @@ class Command(BaseCommand):
             action="store_true",
             help="Allow running with DEBUG=False (staging). Passwords become random.",
         )
+        parser.add_argument(
+            "--with-bme",
+            action="store_true",
+            help="Also create a fictional Biomedical Engineering demo program.",
+        )
 
-    def handle(self, *args, reset=False, small=False, allow_production=False, **options):
+    def handle(self, *args, reset=False, small=False, allow_production=False, with_bme=False, **options):
         if not settings.DEBUG and not allow_production:
             raise CommandError(
                 "DEBUG is False. Seeding writes demo accounts; pass --allow-production if this really is a demo environment."
@@ -36,7 +41,7 @@ class Command(BaseCommand):
                 builder.wipe()
             elif builder.already_seeded():
                 raise CommandError("Demo data already exists. Use --reset to rebuild it.")
-            summary = builder.build()
+            summary = builder.build(with_bme=with_bme)
 
         self.stdout.write(self.style.SUCCESS("Demo department ready."))
         for key, value in summary.counts.items():

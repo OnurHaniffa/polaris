@@ -135,6 +135,35 @@ def test_po_delete_full_page_shows_its_heading_once(head_client, cse):
     assert 'class="modal-title h5">Delete PO 11 · Health &amp; safety?</h2>' in modal
 
 
+def test_po_set_detail_orders_outcomes_by_number(head_client, cse):
+    po_set = ProgramOutcomeSetFactory(program=cse, label="2023", effective_from_year=2020, is_active=True)
+    ProgramOutcomeFactory(po_set=po_set, number=11, short_name="Eleventh")
+    ProgramOutcomeFactory(po_set=po_set, number=2, short_name="Second")
+    ProgramOutcomeFactory(po_set=po_set, number=1, short_name="First")
+
+    response = head_client.get(reverse("catalog:po_set", kwargs={"set_id": po_set.pk}))
+
+    assert response.status_code == 200
+    numbers = [outcome.number for outcome in response.context["outcomes"]]
+    assert numbers == [1, 2, 11]
+
+
+def test_po_set_copy_invalid_form_orders_outcomes_by_number(head_client, cse):
+    po_set = ProgramOutcomeSetFactory(program=cse, label="2023", effective_from_year=2020, is_active=True)
+    ProgramOutcomeFactory(po_set=po_set, number=11, short_name="Eleventh")
+    ProgramOutcomeFactory(po_set=po_set, number=2, short_name="Second")
+    ProgramOutcomeFactory(po_set=po_set, number=1, short_name="First")
+
+    response = head_client.post(
+        reverse("catalog:po_set_copy", kwargs={"set_id": po_set.pk}),
+        {"label": "", "effective_from_year": ""},
+    )
+
+    assert response.status_code == 400
+    numbers = [outcome.number for outcome in response.context["outcomes"]]
+    assert numbers == [1, 2, 11]
+
+
 def test_fresh_install_shows_eleven_official_pos(head_client):
     """B2 AC 1. Needs the S1-05 data migration, so it uses the migrated CSE program."""
     from apps.catalog.models import Program

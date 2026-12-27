@@ -42,7 +42,7 @@ def require_role(*roles: str):
     return decorator
 
 
-def require_offering_access(*, edit: bool = False, lookup=None):
+def require_offering_access(*, edit: bool = False, allow_assistants: bool = False, lookup=None):
     """Load the offering, check access, and pass `offering=` and `perms_for=` to the view.
 
     By default the offering id comes from the URL kwarg `offering_id` (consumed here, so the
@@ -69,11 +69,14 @@ def require_offering_access(*, edit: bool = False, lookup=None):
 
             perms = offering_perms(request.user, offering)
 
-            if not perms.can_view:
+            allowed = perms.can_edit if edit else perms.can_view
+            assistant_access = allow_assistants and perms.is_assistant
+            if not allowed and assistant_access and (not edit or not perms.is_closed):
+                allowed = True
+            if not allowed:
+                if edit and perms.can_view and perms.is_closed:
+                    raise PermissionDenied(closed_term_message(offering.term))
                 raise Http404("Page not found")
-
-            if edit and not perms.can_edit:
-                raise PermissionDenied(closed_term_message(offering.term))
 
             return view(request, *args, offering=offering, perms_for=perms, **kwargs)
 
@@ -106,7 +109,9 @@ def require_job_access(view):
         if not perms.can_view:
             raise Http404("Page not found")
         if not perms.can_edit:
-            raise PermissionDenied(closed_term_message(job.offering.term))
+            if perms.is_closed:
+                raise PermissionDenied(closed_term_message(job.offering.term))
+            raise Http404("Page not found")
         return view(request, *args, job=job, offering=job.offering, perms_for=perms, **kwargs)
 
     return wrapped

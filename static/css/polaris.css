@@ -357,7 +357,7 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-chip-derived { background: color-mix(in srgb, var(--pl-derived) 12%, transparent); border-color: transparent; color: var(--pl-derived); }
 .pl-chip-document { background: var(--pl-action-soft); border-color: transparent; color: var(--pl-action); }
 
-.pl-po { display: inline-grid; place-items: center; min-width: 32px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--pl-action-soft); color: var(--pl-action); font-weight: 600; font-size: .75rem; }
+.pl-po { display: inline-grid; place-items: center; min-width: 32px; height: 22px; padding: 0 6px; border-radius: 6px; background: var(--pl-action-soft); color: var(--pl-action); font-weight: 600; font-size: .75rem; white-space: nowrap; }
 .pl-po--lg { height: 28px; min-width: 44px; font-size: .9rem; vertical-align: 3px; margin-right: 4px; }
 
 /* score pill (also what includes/score_badge.html renders via .pl-badge) */
@@ -539,3 +539,11 @@ h1, h2, h3, .h1, .h2, .h3 { letter-spacing: -.015em; text-wrap: balance; }
 .pl-export { display: flex; align-items: center; gap: 14px; padding: 18px; max-width: 44rem; }
 .pl-export__icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: none;
   background: var(--pl-action-soft); color: var(--pl-action); font-size: 1.3rem; }
+/* S7-07: visible focus everywhere (Bootstrap's is faint on table inputs) */
+:focus-visible { outline: 3px solid var(--pl-accent); outline-offset: 2px; }
+.table input:focus-visible { outline-offset: -2px; }
+
+/* respect "reduce motion": no chart animations, no smooth scrolling */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

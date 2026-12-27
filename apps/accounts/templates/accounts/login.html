@@ -1,16 +1,16 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}Log in{% endblock %}
+{% load i18n static %}
+{% block title %}{% translate "Log in" %}{% endblock %}
 {% block head %}<link rel="stylesheet" href="{% static 'css/pages/login.css' %}">{% endblock %}
 {% block content %}
 <div class="pl-login">
   <header class="pl-login__head">
     <span class="pl-brand pl-login__brand">{% include "includes/brand_mark.html" %}POlaris</span>
-    <p class="pl-login__lead">Program outcome scores for every student, built from the grades instructors already enter.</p>
+    <p class="pl-login__lead">{% translate "Program outcome scores for every student, built from the grades instructors already enter." %}</p>
   </header>
 
   <section class="pl-panel pl-login__panel" aria-labelledby="login-title">
-    <h1 class="pl-login__title" id="login-title">Log in to POlaris</h1>
+    <h1 class="pl-login__title" id="login-title">{% translate "Log in to POlaris" %}</h1>
     <form method="post" novalidate>
       {% csrf_token %}
       {% if form.non_field_errors %}<div class="alert alert-danger" role="alert">{{ form.non_field_errors.0 }}</div>{% endif %}
@@ -19,16 +19,16 @@
         {{ form.username }}
       </div>
       <div class="mb-3">
-        <label class="form-label" for="{{ form.password.id_for_label }}">Password</label>
+        <label class="form-label" for="{{ form.password.id_for_label }}">{% translate "Password" %}</label>
         {{ form.password }}
       </div>
       <input type="hidden" name="next" value="{{ next }}">
-      <button class="btn btn-primary w-100 pl-login__submit" type="submit">Log in</button>
+      <button class="btn btn-primary w-100 pl-login__submit" type="submit">{% translate "Log in" %}</button>
     </form>
     {% url 'accounts:password_reset' as reset_url %}
-    {% if reset_url %}<p class="pl-login__link"><a href="{{ reset_url }}">Forgot your password?</a></p>{% endif %}
+    {% if reset_url %}<p class="pl-login__link"><a href="{{ reset_url }}">{% translate "Forgot your password?" %}</a></p>{% endif %}
   </section>
 
-  <p class="pl-login__note"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>Accounts are created by the department. There is no public sign-up.</p>
+  <p class="pl-login__note"><i class="bi bi-shield-lock me-1" aria-hidden="true"></i>{% translate "Accounts are created by the department. There is no public sign-up." %}</p>
 </div>
 {% endblock %}

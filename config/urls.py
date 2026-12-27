@@ -7,7 +7,10 @@ from apps.core import views as core_views
 urlpatterns = [
     path("", core_views.home, name="home"),
     path("healthz", core_views.healthz, name="healthz"),
+    path("ops/sentry-check/", core_views.sentry_check, name="sentry_check"),
     path("styleguide/", core_views.styleguide, name="styleguide"),
+    path("program/", core_views.switch_program, name="switch_program"),
+    path("i18n/setlang/", core_views.set_language, name="set_language"),
     path("", include("apps.accounts.urls")),
     path("", include("apps.catalog.urls")),
     path("", include("apps.outcomes.urls")),

@@ -7,19 +7,28 @@ import io
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
+from django.db import transaction
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
+from django.utils.safestring import mark_safe
 from django.utils.text import slugify
 from openpyxl import Workbook
 from openpyxl.styles import Font
 
+from apps.accounts.models import ProgramMembership
+from apps.catalog.models import CourseOffering
+from apps.catalog.selectors import po_set_for_student
 from apps.outcomes.lint import run_lint
 from apps.outcomes.selectors import mapping_grid, snapshot_mapping
+from apps.scoring.engine import compute_student_profile, display
+from apps.scoring.loaders import load_student_inputs
 
 from .filters import DashboardFilters
-from .models import ExportJob
-from .selectors import course_results_context, department_context
+from .models import ExportJob, TranscriptIssue
+from .selectors import course_results_context, department_context, student_program
 from .snapshot import repeatable_read_snapshot
+from .svg import radar_svg
 
 ONE_DP = Decimal("0.1")
 SCORE_FORMAT = "0.0"
@@ -243,3 +252,66 @@ def render_course_xlsx(offering) -> bytes:
         [[i.code, i.severity, i.target, i.message] for i in c["lint"]],
     )
     return _workbook_bytes(wb)
+
+
+# ---------- PO transcript (T2.4) ----------
+
+
+def transcript_payload(student, program) -> dict:
+    """Everything the transcript prints, as JSON-safe data. Same inputs as the profile page."""
+    pos = list(po_set_for_student(student, program).outcomes.all())
+    profile = compute_student_profile(load_student_inputs(student, include_open_terms=True))
+    offering_ids = {oid for rows in profile.po_contributors.values() for oid, _lo, _w in rows}
+    codes = dict(CourseOffering.objects.filter(pk__in=offering_ids).values_list("pk", "course__code"))
+    membership = ProgramMembership.objects.get(user=student, program=program, role=ProgramMembership.Role.STUDENT)
+    threshold = program.attainment_threshold
+
+    rows = []
+    for po in pos:
+        node = profile.po_scores.get(po.pk)
+        score = node.score if node else None
+        rows.append(
+            {
+                "number": po.number,
+                "short_name": po.short_name,
+                "score": None if score is None else str(score),
+                "display": display(score),
+                "attained": None if score is None else score >= threshold,
+                "courses": sorted({codes[oid] for oid, _lo, _w in profile.po_contributors.get(po.pk, [])}),
+            }
+        )
+    return {
+        "student_name": student.get_full_name(),
+        "student_number": student.student_number,
+        "program": f"{program.code} · {program.name}",
+        "cohort_year": membership.cohort_year,
+        "threshold": str(threshold),
+        "po_set": pos[0].po_set.label if pos else "",
+        "rows": rows,
+    }
+
+
+def render_transcript_html(issue: TranscriptIssue, verify_url: str) -> str:
+    payload = issue.payload
+    chart = ""
+    if len(payload["rows"]) >= 3:
+        chart = radar_svg(
+            labels=[f"PO {r['number']}" for r in payload["rows"]],
+            values=[None if r["score"] is None else Decimal(r["score"]) for r in payload["rows"]],
+            threshold=Decimal(payload["threshold"]),
+        )
+    return render_to_string(
+        "reports/pdf/transcript.html",
+        # Safe: the SVG is built by our own code and radar_svg escapes every label.
+        {"p": payload, "issue": issue, "radar": mark_safe(chart), "verify_url": verify_url},  # noqa: S308
+    )
+
+
+def render_transcript_pdf(student, *, base_url: str) -> tuple[bytes, TranscriptIssue]:
+    """The caller checks that the student has a program. If rendering fails, no issue row is kept."""
+    program = student_program(student)
+    with transaction.atomic():
+        issue = TranscriptIssue.objects.create(student=student, payload=transcript_payload(student, program))
+        verify_url = base_url + reverse("reports:verify_transcript", kwargs={"code": issue.code})
+        pdf = html_to_pdf(render_transcript_html(issue, verify_url))
+    return pdf, issue

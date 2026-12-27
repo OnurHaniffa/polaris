@@ -17,6 +17,7 @@ from apps.accounts.models import User
 from apps.accounts.services import get_or_create_student, send_set_password_email
 from apps.core.audit import record
 from apps.ingestion.models import IngestionJob
+from apps.scoring.tasks import schedule_refresh
 
 from .models import Enrollment
 from .services import ensure_term_open
@@ -297,6 +298,8 @@ def confirm_enrollment_import(user, job: IngestionJob, *, skip_invalid=False, re
             job.save(update_fields=["result", "updated_at"])
         else:
             result = apply_enrollment_import(user, offering, fresh, skip_invalid=skip_invalid, request=request)
+            if result.enrolled or result.reactivated:
+                schedule_refresh(offering.pk)
             job.status = IngestionJob.Status.APPLIED
             job.applied_at = timezone.now()
             job.save(update_fields=["status", "applied_at", "updated_at"])
